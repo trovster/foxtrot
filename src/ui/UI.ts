@@ -317,7 +317,7 @@ export class UI {
     this.ambient(dt, r.gust > 0 ? 1 : 0)
   }
 
-  /** Feed the weather and the time of day to the sound beds. */
+  /** Feed the weather and the time of day to the sound beds (no rain on the title screen). */
   private ambient(dt: number, gust: number) {
     const s = this.sound()
     if (!s) return
@@ -325,6 +325,7 @@ export class UI {
     const w = this.stage.atmos.weather
     const sky = r.world.sky(r.dash.x)
     const dawn = (sky.a === 'dawn' ? 1 - sky.t : 0) + (sky.b === 'dawn' ? sky.t : 0)
-    s.update(dt, { wind: w.wind, rain: w.rain, dark: r.world.darkness(r.dash.x), dawn, gust })
+    const rain = this.stage.mode === 'title' ? 0 : w.rain
+    s.update(dt, { wind: w.wind, rain, dark: r.world.darkness(r.dash.x), dawn, gust })
   }
 }
