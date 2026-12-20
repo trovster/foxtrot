@@ -277,7 +277,6 @@ export class UI {
     }
     this.result.innerHTML =
       `<h2>${r.over === 'caught' ? 'Caught!' : 'Swept away!'}</h2>` +
-      `<p class="sub">${r.over === 'caught' ? 'The sheepdog got a lick in. Dash will be back.' : 'Dash bobs off downstream, grinning.'}</p>` +
       `<dl><dt>Distance</dt><dd>${metres(r.distance)}</dd>` +
       `<dt>Bonus</dt><dd>+${metres(r.bonus)}${r.apples ? ` <small>(${r.apples} apple${r.apples === 1 ? '' : 's'})</small>` : ''}</dd>` +
       `<dt>Score</dt><dd><b>${metres(score)}</b></dd>` +
