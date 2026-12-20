@@ -6,7 +6,7 @@ import { baseSpeed, World } from '../game/World'
 import { Actors } from './Actors'
 import { load } from './Art'
 import { Atmosphere } from './Atmosphere'
-import { H, resize, view } from './Layout'
+import { H, PX, SURFACE, resize, view } from './Layout'
 import { DEPTHS, names, Parallax } from './Parallax'
 import { Roots } from './Roots'
 
@@ -36,6 +36,8 @@ export class Stage {
   private logo = new Sprite()
   private hasLogo = false
   private acc = 0
+  /** The top of the view (design units): a short screen's crop, lifted to keep a high-flying Dash in sight. */
+  private camY = 0
   private still = matchMedia('(prefers-reduced-motion: reduce)').matches
 
   async init(el: HTMLElement, progress: (p: number) => void) {
@@ -74,7 +76,8 @@ export class Stage {
 
     const fit = (w: number, h: number) => {
       resize(w, h)
-      this.app.stage.scale.set(h / H)
+      this.app.stage.scale.set(view.scale)
+      this.camY = view.top
       this.veilRect.clear().rect(0, 0, view.W, H).fill({ color: 0x163b3b, alpha: 0.84 })
     }
     this.app.renderer.on('resize', fit)
@@ -96,8 +99,8 @@ export class Stage {
     this.veil.visible = this.veil.alpha > 0
     const r = on ? this.logoRect?.() : null
     if (!r) return
-    const k = this.app.screen.height / H
-    this.logo.position.set(r.left / k, r.top / k)
+    const k = view.scale
+    this.logo.position.set(r.left / k, r.top / k + this.camY)
     this.logo.setSize(r.width / k, r.height / k)
   }
 
@@ -149,6 +152,10 @@ export class Stage {
     r.events.length = 0
 
     const cam = r.dash.x
+    // a crop that can't show the top of a feather leap rises with Dash, then settles back
+    const head = r.dash.lane === 'surface' ? SURFACE - r.dash.y * PX - 200 : H
+    this.camY += (Math.max(0, Math.min(view.top, head)) - this.camY) * Math.min(1, dt * 8)
+    this.app.stage.y = -this.camY * view.scale
     this.parallax.update(cam, r.world, scaled)
     this.roots.update(cam, r.course.hazards)
     this.land.tint = this.parallax.grade

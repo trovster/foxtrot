@@ -6,11 +6,21 @@ export const PX = 140
 export const SURFACE = 680
 export const TUNNEL_FLOOR = 1000
 
-/** The visible width in design units and where Dash runs: set on resize. */
-export const view = { W: 1920, dashX: 480 }
+/**
+ * Screens this tall (CSS px) and up see the whole 1080; a shorter one (a phone on its side) sees less sky, down to
+ * MIN_VISIBLE, so Dash and the course read bigger there.
+ */
+const FULL_FROM = 720
+const MIN_VISIBLE = 800
+
+/** The visible width in design units, where Dash runs, the scale to CSS px and the top of the view: set on resize. */
+export const view = { W: 1920, dashX: 480, scale: 1, top: 0 }
 
 export function resize(width: number, height: number) {
-  view.W = (width / height) * H
+  const visible = Math.max(MIN_VISIBLE, Math.min(H, (H * height) / FULL_FROM))
+  view.scale = height / visible
+  view.top = Math.round((H - visible) * 0.85) // mostly sky off the top, a little deep soil off the bottom
+  view.W = width / view.scale
   view.dashX = Math.round(Math.min(view.W * 0.27, 620))
 }
 
