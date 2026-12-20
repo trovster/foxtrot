@@ -133,28 +133,40 @@ export class Atmosphere {
       g.ellipse(12, 7, 11, 6, 0, 0, Math.PI * 2)
       g.fill()
     })
-    const anywhere = (d: Drop, fresh: boolean, top = -40) => {
-      d.p.x = fresh ? Math.random() * (view.W + 200) : view.W + Math.random() * 200
-      d.p.y = fresh ? Math.random() * SURFACE : top
-      if (!fresh && Math.random() < 0.6) {
+    /**
+     * Somewhere on screen to start with; then in across the top or the right edge, in proportion to how much of the fall
+     * crosses each (it drifts `vx` px/s left as it falls `vy`), backed up along its path to just off screen, so the
+     * leading edge never runs dry.
+     */
+    const anywhere = (d: Drop, fresh: boolean, vx: number, vy: number) => {
+      if (fresh) {
         d.p.x = Math.random() * (view.W + 200)
-        d.p.y = top
+        d.p.y = Math.random() * SURFACE
+        return
       }
-      d.seed = Math.random()
+      vx = Math.max(0, vx)
+      const across = Math.random() * (vy * view.W + vx * SURFACE) < vy * view.W
+      const k = 60 / Math.hypot(vx, vy)
+      d.p.x = (across ? Math.random() * view.W : view.W) + vx * k
+      d.p.y = (across ? 0 : Math.random() * SURFACE) - vy * k
     }
+    /** Rain's sideways drift (px/s, leftwards): the run's scroll, a slant, the wind. */
+    const rainVx = () => this.speed * PX * 0.5 + 220 + this.wind * 300
     this.rain = new Field(streak, 260, (d, fresh) => {
-      anywhere(d, fresh, -70)
+      d.seed = Math.random()
       d.vy = 1500 + d.seed * 500
+      anywhere(d, fresh, rainVx(), d.vy)
       d.p.scaleY = 0.7 + d.seed * 0.6
     }, (d, dt) => {
-      d.vx = -this.speed * PX * 0.5 - 220 - this.wind * 300
+      d.vx = -rainVx()
       d.p.x += d.vx * dt
       d.p.y += d.vy * dt
       d.p.rotation = Math.atan2(-d.vx, d.vy)
     })
     this.snow = new Field(dot(8, 0.5), 200, (d, fresh) => {
-      anywhere(d, fresh)
+      d.seed = Math.random()
       d.vy = 50 + d.seed * 80
+      anywhere(d, fresh, this.speed * PX * (0.15 + d.seed * 0.35) + this.wind * 120, d.vy)
       d.p.scaleX = d.p.scaleY = 0.4 + d.seed * 0.9
     }, (d, dt, t) => {
       d.p.x += (-this.speed * PX * (0.15 + d.seed * 0.35) - this.wind * 120 + Math.sin(t * 1.3 + d.seed * 9) * 30) * dt
@@ -172,8 +184,9 @@ export class Atmosphere {
       if (d.p.x < -300 || d.p.x > view.W + 300) d.p.x = -1000 // respawn
     })
     this.petals = new Field(petal, 36, (d, fresh) => {
-      anywhere(d, fresh)
+      d.seed = Math.random()
       d.vy = 40 + d.seed * 50
+      anywhere(d, fresh, this.speed * PX * (0.3 + d.seed * 0.4) + 60 + this.wind * 200, d.vy)
       d.p.scaleX = d.p.scaleY = 0.5 + d.seed * 0.6
       d.p.tint = this.petalTint
     }, (d, dt, t) => {
