@@ -20,7 +20,7 @@ const FALL = [0, 1, 2]
 const LAND = 3
 const TILT = 0.26
 /** Extra poses, nudged (display px at the feet) so the head stays where the running fox's head was. */
-const REG: Record<string, number> = { stumble: -52, glance: -37, sit: 0, emerge: 11, swept: -50, dive: -31, 'dive-deep': -8 }
+const REG: Record<string, number> = { stumble: -52, glance: -37, sit: 0, emerge: 11, dive: -31, 'dive-deep': -8 }
 /** Seconds: knocked into a stumble, pouncing into a burrow then dropping into its tunnel, leaping up the exit shaft, the hop out. */
 const STUMBLE = 0.38
 const DIVE_SINK = 0.2
@@ -410,6 +410,9 @@ export class Actors {
   private updateDash(run: Run, cam: number, dt: number) {
     const d = run.dash
     const p = this.dash
+    // swept away: he's gone under, leaving the splash and the game over panel
+    p.visible = run.over !== 'swept'
+    if (!p.visible) return
     const run24 = anims['dash/run']
     const t = this.t
     this.glance = Math.max(0, this.glance - dt)
@@ -451,11 +454,7 @@ export class Actors {
     }
     const toExit = d.lane === 'tunnel' && run.tunnel ? (run.tunnel.x1 - d.x) / Math.max(1, run.speed) : 9
 
-    if (run.over === 'swept') {
-      extra('swept', 0.15)
-      y = SURFACE + 34 + Math.sin(t * 4) * 5
-      tilt = Math.sin(t * 2) * 0.1
-    } else if (run.over) extra('sit', 0.2) // caught, or out of apples
+    if (run.over) extra('sit', 0.2) // caught, or out of apples
     else if (this.diveT < DIVE_END && (this.diveT < DIVE_SINK || d.grounded)) {
       // pounce onto the hole and sink into it, then drop from the tunnel roof
       const hole = sx(this.holeX, cam) - view.dashX
