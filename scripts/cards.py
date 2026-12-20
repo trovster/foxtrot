@@ -3,7 +3,8 @@
     python3 scripts/logo.py && python3 scripts/cards.py
 
 The illustrations leave plain bands at the top (22%) and bottom (14%): the name goes on top in the logo's lettering, every
-card at the same size (the longest name fits), so the spelling is exact; the FOXTROT logo sits in the bottom band.
+card at the same size (the longest name fits), so the spelling is exact; the FOXTROT logo, in the same cream, sits in the
+bottom band.
 """
 from pathlib import Path
 from PIL import Image, ImageFilter
@@ -13,7 +14,7 @@ from logo import font, lettering
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / 'art/raw'
 OUT = ROOT / 'public/assets/img/cards'
-LOGO = ROOT / 'public/assets/ui/logo.webp'
+LOGO = ROOT / 'public/assets/ui/logo-mask.png'
 W, H = 1000, 1400
 NAMES = {'dash': 'DASH', 'run': 'RUN', 'leap': 'LEAP', 'burrow': 'BURROW'}
 CREAM = (255, 244, 227)
@@ -50,17 +51,13 @@ def card(key, size):
     title.paste(word, (0, round(H * 0.11 - word.height / 2)))
     shadowed(im, title, CREAM)
 
-    # the logo, centred in the bottom band
-    logo = Image.open(LOGO).convert('RGBA')
-    lw = round(W * 0.46)
+    # the logo in the same cream lettering, centred in the bottom band
+    logo = Image.open(LOGO).getchannel('A')
+    lw = round(W * 0.56)
     logo = logo.resize((lw, round(logo.height * lw / logo.width)), Image.LANCZOS)
-    at = ((W - lw) // 2, round(H * 0.93 - logo.height / 2))
-    shade = Image.new('RGBA', (W, H), (60, 20, 5, 0))
-    alpha = Image.new('L', (W, H), 0)
-    alpha.paste(logo.getchannel('A'), at)
-    shade.putalpha(alpha.filter(ImageFilter.GaussianBlur(6)).point(lambda v: v * 90 // 255))
-    im.alpha_composite(shade, (0, 4))
-    im.alpha_composite(logo, at)
+    mark = Image.new('L', (W, H), 0)
+    mark.paste(logo, ((W - lw) // 2, round(H * 0.93 - logo.height / 2)))
+    shadowed(im, mark, CREAM, offset=4, blur=7)
     return im.convert('RGB')
 
 

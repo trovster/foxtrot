@@ -3,8 +3,10 @@
     python3 scripts/icons.py      (after scripts/logo.py)
 
 Icons: Dash's head (art/raw/icon.png) full bleed on the dusk teal; the operating system rounds the corners.
-Social card: public/assets/img/og-image.jpg, 1200 x 630: a painted meadow, Dash mid-leap in the middle and the logo.
+Social card: public/assets/img/og-image.jpg, 1200 x 630: a painted meadow, Dash seated in the middle (cut out of the
+DASH card) and the logo.
 """
+from collections import deque
 from pathlib import Path
 from PIL import Image, ImageFilter
 
@@ -27,17 +29,59 @@ def icons():
         big.convert('RGB').resize((size, size), Image.LANCZOS).save(UI / f'{name}.png', optimize=True)
 
 
+def fox_mask(im, seed):
+    """Dash on the DASH card, by colour: his saturated orange, cream fur and maroon points, the part joined to `seed`,
+    holes filled; the sunset around him is lighter orange, yellow or peach."""
+    w, h = im.size
+    px = im.load()
+    def fox(p):
+        r, g, b = p
+        return (r >= 205 and g <= 128 and b <= 45) or (r >= 245 and g >= 218 and b >= 195) or (r < 160 and g < 70)
+    m = bytearray(1 if fox(px[x, y]) else 0 for y in range(h) for x in range(w))
+    # close small gaps (antialiased seams between his colours) before joining
+    raw = Image.frombytes('L', (w, h), bytes(v * 255 for v in m)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.MinFilter(3))
+    m = raw.tobytes()
+    keep = bytearray(w * h)
+    sx, sy = seed
+    q = deque([(sx, sy)]); keep[sy * w + sx] = 1
+    while q:
+        x, y = q.popleft()
+        for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            i = ny * w + nx
+            if 0 <= nx < w and 0 <= ny < h and m[i] and not keep[i]:
+                keep[i] = 1; q.append((nx, ny))
+    # fill holes: whatever the outside can't reach
+    out = bytearray(w * h)
+    q = deque()
+    for x in range(w):
+        for y in (0, h - 1):
+            if not keep[y * w + x]: out[y * w + x] = 1; q.append((x, y))
+    for y in range(h):
+        for x in (0, w - 1):
+            if not keep[y * w + x]: out[y * w + x] = 1; q.append((x, y))
+    while q:
+        x, y = q.popleft()
+        for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            i = ny * w + nx
+            if 0 <= nx < w and 0 <= ny < h and not keep[i] and not out[i]:
+                out[i] = 1; q.append((nx, ny))
+    mask = Image.frombytes('L', (w, h), bytes(0 if v else 255 for v in out))
+    return mask.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.8))
+
+
 def og():
     W, H = 1200, 630
     card = paint('sky-day', 'spring').crop((160, 0, 1760, 840)).resize((W, H), Image.LANCZOS)
     grass = round(680 * H / 840)
-    # Dash mid-leap: the most stretched run frame from the original sheet, feet a little above the grass
-    fox = Image.open(ROOT / 'dash/sprites.png').convert('RGBA').crop((0, 0, 600, 280))
-    box = fox.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox()
-    fox = fox.crop(box)  # centred on the fox himself, nose to tail tip, not on his frame
-    fk = 0.7
-    fox = fox.resize((round(fox.width * fk), round(fox.height * fk)), Image.LANCZOS)
-    card.alpha_composite(fox, ((W - fox.width) // 2, grass - 36 - round((242 - box[1]) * fk)))
+    # Dash as he sits on the DASH card, cut out of the painting, in the middle of the meadow
+    card_art = Image.open(ROOT / 'art/raw/card-dash.png').convert('RGB')
+    mask = fox_mask(card_art, (int(card_art.width * 0.6), int(card_art.height * 0.62)))
+    fox = card_art.convert('RGBA')
+    fox.putalpha(mask)
+    fox = fox.crop(mask.getbbox())
+    fh = 280
+    fox = fox.resize((round(fox.width * fh / fox.height), fh), Image.LANCZOS)
+    card.alpha_composite(fox, ((W - fox.width) // 2, grass - 14 - fh))
     # the lettering in solid cream with a soft teal shadow, so it reads over the scene
     mask = Image.open(UI / 'logo-mask.png').getchannel('A')
     lw = 860
