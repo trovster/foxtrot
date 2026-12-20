@@ -1,8 +1,8 @@
-![Foxtrot: Meet Dash. Run wild.](public/assets/img/og-image.jpg)
+![Foxtrot: Meet Dash, run wild.](public/assets/img/og-image.jpg)
 
 # Foxtrot
 
-**Meet Dash. Run wild.**
+**Meet Dash, run wild.**
 
 Foxtrot is a relaxed, endless side-scrolling runner. Dash, a cheeky orange fox, runs through a painted English countryside of meadow, farmland, woodland edge and riverside. The seasons turn from spring to winter, and dawn turns to night, as the distance grows. It is built with PixiJS. Run `npm ci` and `npm run dev` with Node 24 (`.nvmrc`). `npm test` checks the gameplay, including that every hazard pattern can be cleared. `npm run build` runs TypeScript and produces `dist/`.
 

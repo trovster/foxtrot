@@ -73,7 +73,7 @@ export class UI {
     this.sound = sound
     const r = this.root
     // the stage draws the logo live (the scene through the letters) into this box; the image stands in until it does
-    const title = el('section', 'title', `<h1 class="logo"><img src="${BASE}assets/ui/logo.webp" alt="Foxtrot"></h1><p class="tag">Meet Dash. Run wild.</p>`, r)
+    const title = el('section', 'title', `<h1 class="logo"><img src="${BASE}assets/ui/logo.webp" alt="Foxtrot"></h1><p class="tag">Meet Dash, run wild.</p>`, r)
     const logo = title.querySelector<HTMLElement>('.logo')!
     stage.logoRect = () => (title.classList.contains('on') ? logo.getBoundingClientRect() : null)
     if (stage.hasLiveLogo) logo.classList.add('live')

@@ -1,6 +1,6 @@
 # Foxtrot artwork
 
-**Foxtrot** uses the tagline **Meet Dash. Run wild.** The theme colour is `#1e4a4a`, a deep dusk teal that makes Dash's orange pop.
+**Foxtrot** uses the tagline **Meet Dash, run wild.** The theme colour is `#1e4a4a`, a deep dusk teal that makes Dash's orange pop.
 
 Raw generated PNGs live in `art/raw/`, which is gitignored. The scripts in `scripts/` turn them into shipped files. Painted layers and sprite sheets go to `src/art/`, where Vite finds them at build time and gives them hashed URLs; the service worker precaches them. The logo, cards, icons and social card go to `public/assets/`.
 
