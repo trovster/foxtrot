@@ -134,7 +134,8 @@ canvas {
 }
 .logo {
   position: relative;
-  width: min(80vw, 560px, 90vh);
+  /* as wide as the screen allows, leaving height for the tagline and buttons */
+  width: min(92vw, calc((94dvh - 260px) * 4));
   aspect-ratio: 1600 / 400;
 }
 h1.logo {
@@ -153,6 +154,11 @@ h1.logo {
   font-size: clamp(18px, 3vh, 24px);
   letter-spacing: 0.02em;
   margin-top: -6px;
+}
+.ui .corner {
+  position: absolute;
+  top: var(--top);
+  right: var(--right);
 }
 .ui .best {
   font-size: 17px;
@@ -308,12 +314,35 @@ h1.logo {
   display: flex;
   gap: 24px;
   max-width: 100%;
-  padding: 8px max(var(--left), calc(50vw - 30vh));
+  /* half a card in from the edge, so the first and last cards can centre (card width: height × 1000 / 1400) */
+  padding: 8px max(var(--left), calc(50vw - min(36vh, 280px) * 1000 / 1400));
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
   box-sizing: border-box;
   touch-action: pan-x;
+  cursor: grab;
+  user-select: none;
+}
+.ui .cards.drag {
+  cursor: grabbing;
+  scroll-snap-type: none;
+}
+.ui .prev,
+.ui .next {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+}
+.ui .prev {
+  left: var(--left);
+}
+.ui .next {
+  right: var(--right);
+}
+.ui .btn:disabled {
+  opacity: 0.35;
+  pointer-events: none;
 }
 .ui .card {
   flex: none;

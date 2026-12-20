@@ -227,11 +227,13 @@ export class Sound {
 
   /** Another gesture: iOS may only let a context run after a tap has ended. */
   resume() {
-    if (this.ctx.state === 'suspended') void this.ctx.resume()
+    if (!this.paused && this.ctx.state === 'suspended') void this.ctx.resume()
   }
 
-  /** Suspend or resume the audio context when the game is paused or the tab is hidden. */
+  private paused = false
+  /** Silence everything (rain, wind, the pad) while the game is paused or the tab hidden; taps meanwhile don't wake it. */
   setPaused(paused: boolean) {
+    this.paused = paused
     if (paused) void this.ctx.suspend()
     else void this.ctx.resume()
   }

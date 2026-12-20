@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 FONT = ROOT / 'scripts/fonts/Unbounded.ttf'
 LAYERS = ROOT / 'src/art/layers'
 OUT = ROOT / 'public/assets/ui'
-W, H = 1600, 400
+W, H = 2400, 600
 CREAM = (255, 244, 227, 255)
 K = 2  # supersampling
 
@@ -23,16 +23,17 @@ def font(size, weight=900):
     return f
 
 
-def lettering(text='FOXTROT', width=W * K, height=H * K, ears=True, track=0.02):
-    """White letters on transparent, centred and fitted; fox ears on the first O."""
-    size = height
+def lettering(text='FOXTROT', width=W * K, height=H * K, ears=True, track=0.02, size=None):
+    """White letters on transparent, centred and fitted (or at a given font size); fox ears on the first O."""
+    fixed = size is not None
+    size = size or height
     while True:
         f = font(size)
         widths = [f.getlength(c) for c in text]
         total = sum(widths) + track * size * (len(text) - 1)
         top = f.getbbox('O')[1]
         tall = f.getbbox('O')[3] - top
-        if total <= width * 0.94 and tall <= height * (0.66 if ears else 0.9):
+        if fixed or (total <= width * 0.94 and tall <= height * (0.66 if ears else 0.9)):
             break
         size -= 4
     im = Image.new('L', (width, height), 0)
@@ -79,7 +80,7 @@ def main():
     white.putalpha(mask)
     white.save(OUT / 'logo-mask.png', optimize=True)
 
-    outline = big.filter(ImageFilter.MaxFilter(13)).resize((W, H), Image.LANCZOS)
+    outline = big.filter(ImageFilter.MaxFilter(19)).resize((W, H), Image.LANCZOS)
     logo = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     rim = Image.new('RGBA', (W, H), CREAM)
     rim.putalpha(outline)

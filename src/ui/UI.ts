@@ -15,6 +15,7 @@ const ICONS = {
   off: svg(SPEAKER + LINES('M15 9l6 6m0-6l-6 6')),
   pause: svg('<path d="M7 5h3v14H7zM14 5h3v14h-3z" fill="currentColor"/>'),
   back: svg(LINES('M15 5l-7 7 7 7')),
+  next: svg(LINES('M9 5l7 7-7 7')),
 }
 /** Storage can be blocked (private modes, sandboxed frames): the game still runs, it just forgets. */
 const load = (key: string) => {
@@ -79,9 +80,8 @@ export class UI {
     if (stage.hasLiveLogo) logo.classList.add('live')
     const row = el('div', 'row', '', title)
     btn('Run', 'btn big', () => this.play(), row)
-    const row2 = el('div', 'row', '', title)
-    btn('Meet Dash', 'btn alt', () => this.show('meet'), row2)
-    this.sounds.push(btn('', 'btn alt ib', () => this.toggleSound(), row2, 'Sound'))
+    btn('Meet Dash', 'btn alt', () => this.show('meet'), el('div', 'row', '', title))
+    this.sounds.push(btn('', 'btn alt ib corner', () => this.toggleSound(), title, 'Sound'))
     this.bestTitle = el('p', 'best', '', title)
 
     const hud = el('section', 'hud', '', r)
@@ -113,6 +113,7 @@ export class UI {
     const cards = el('div', 'cards', '', meet)
     for (const c of CARDS) cards.insertAdjacentHTML('beforeend', `<img class="card" src="${BASE}assets/img/cards/dash-${c}.webp" alt="Dash: ${c}" draggable="false">`)
     btn(ICONS.back + ' Back', 'btn alt back', () => this.show('title'), meet)
+    this.carousel(meet, cards)
 
     el('div', 'rotate', `<div class="logo"><img src="${BASE}assets/ui/logo.webp" alt="Foxtrot"></div><p>Turn your device sideways to run.</p>`, r)
 
@@ -137,7 +138,7 @@ export class UI {
     addEventListener('blur', away)
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) away()
-      this.sound()?.setPaused(document.hidden)
+      this.sound()?.setPaused(document.hidden || stage.mode === 'paused')
     })
     matchMedia('(orientation: portrait)').addEventListener('change', (m) => m.matches && away())
     // Enter or Space starts a run from the title and game over screens (a focused button keeps its own key; a held key
@@ -151,6 +152,45 @@ export class UI {
     })
   }
 
+  /** Touch swipes the cards natively; arrows, a mouse drag, the wheel and the arrow keys move them too. */
+  private carousel(meet: HTMLElement, cards: HTMLElement) {
+    const go = (dir: number) => cards.scrollBy({ left: dir * ((cards.firstElementChild as HTMLElement).offsetWidth + 24), behavior: 'smooth' })
+    const prev = btn(ICONS.back, 'btn alt ib prev', () => go(-1), meet, 'Previous card')
+    const next = btn(ICONS.next, 'btn alt ib next', () => go(1), meet, 'Next card')
+    const ends = () => {
+      prev.disabled = cards.scrollLeft < 8
+      next.disabled = cards.scrollLeft > cards.scrollWidth - cards.clientWidth - 8
+    }
+    cards.addEventListener('scroll', ends, { passive: true })
+    new ResizeObserver(ends).observe(cards)
+    let drag: { x: number; left: number } | null = null
+    cards.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse') return
+      drag = { x: e.clientX, left: cards.scrollLeft }
+      cards.setPointerCapture(e.pointerId)
+      cards.classList.add('drag')
+    })
+    cards.addEventListener('pointermove', (e) => {
+      if (drag) cards.scrollLeft = drag.left - (e.clientX - drag.x)
+    })
+    const drop = () => {
+      drag = null
+      cards.classList.remove('drag')
+    }
+    cards.addEventListener('pointerup', drop)
+    cards.addEventListener('pointercancel', drop)
+    cards.addEventListener('wheel', (e) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return
+      e.preventDefault()
+      cards.scrollLeft += e.deltaY
+    }, { passive: false })
+    addEventListener('keydown', (e) => {
+      if (!meet.classList.contains('on')) return
+      if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') go(e.code === 'ArrowLeft' ? -1 : 1)
+      else if (e.code === 'Escape') this.show('title')
+    })
+  }
+
   private show(name: keyof UI['screens'] | null) {
     for (const [k, s] of Object.entries(this.screens)) s.classList.toggle('on', k === name || (k === 'hud' && name === 'pause'))
     this.root.dataset.screen = name ?? ''
@@ -160,6 +200,7 @@ export class UI {
 
   private play() {
     clearTimeout(this.overTimer)
+    this.sound()?.setPaused(false)
     this.stage.play()
     this.lastCombo = 1
     this.bestHud.textContent = this.best ? `best ${metres(this.best)}` : ''
@@ -170,15 +211,18 @@ export class UI {
     if (this.stage.mode !== 'play') return // e.g. the moment between a fall and the game over panel
     this.stage.pause(true)
     this.show('pause')
+    this.sound()?.setPaused(true)
   }
 
   private resume() {
     this.stage.pause(false)
+    this.sound()?.setPaused(false)
     this.show('hud')
   }
 
   private toTitle() {
     clearTimeout(this.overTimer)
+    this.sound()?.setPaused(false)
     this.stage.title()
     this.show('title')
   }
