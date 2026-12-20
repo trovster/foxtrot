@@ -47,6 +47,11 @@ export interface Vignette {
 
 /** Metres of course kept generated ahead of Dash: enough for the widest screen and the farmhouse on the mid layer. */
 export const LOOKAHEAD = 70
+/** The first farm (and its sheepdog) comes this far in (m); each next one FARM_GAP m after the last. */
+export const FARM_FIRST = 1200
+export const FARM_GAP = [1200, 1500] as const
+const FARM = PATTERNS.find((p) => p.ground.includes('G'))!
+
 export const VIGNETTES = [
   'badgers', 'dinosaur', 'warren', 'roots', 'mole', 'ammonite', 'chest', 'mushrooms', 'hedgehog', 'acorns', 'horseshoe', 'snail',
 ]
@@ -89,6 +94,8 @@ export class Course {
   end: number
   /** Where a chase must be ended by the next stretch (after a farm gate). */
   chaseEndAt = Infinity
+  /** Where the next farm goes. */
+  nextFarm: number
   private rng: { s: number }
   private nextVignette: number
   private ids = 0
@@ -103,6 +110,7 @@ export class Course {
     this.rng = { s: Math.imul(world.seed, 7919) + 1 }
     this.end = start + (opts.script ? 6 : 25) // a clear run-up
     this.nextVignette = start + 6
+    this.nextFarm = Math.max(FARM_FIRST, start + 25)
   }
 
   ensure(x: number) {
@@ -129,12 +137,15 @@ export class Course {
     const x = this.end
     const ending = x >= this.chaseEndAt
     if (ending) this.chaseEndAt = Infinity
+    else if (x >= this.nextFarm && this.chaseEndAt === Infinity) {
+      this.nextFarm = x + FARM_GAP[0] + rand(this.rng) * (FARM_GAP[1] - FARM_GAP[0])
+      return FARM
+    }
     const biome = this.world.biome(x)
     const options = PATTERNS.filter((p) =>
       ending
         ? p.end
-        : !p.end && p.from <= x && (p.biomes === 'all' || p.biomes.includes(biome)) &&
-          !(p.ground.includes('G') && this.chaseEndAt !== Infinity),
+        : !p.end && p !== FARM && p.from <= x && (p.biomes === 'all' || p.biomes.includes(biome)),
     )
     let r = rand(this.rng) * options.reduce((a, p) => a + p.weight, 0)
     for (const p of options) if ((r -= p.weight) < 0) return p

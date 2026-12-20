@@ -221,7 +221,7 @@ export class Actors {
   constructor() {
     this.dog.visible = false
     this.farm.anchor.set(1, 1)
-    this.farm.scale.set(0.8)
+    this.farm.scale.set(1.7)
     this.farm.visible = false
     this.back.addChild(this.farm)
     this.lane.addChild(this.clip, this.dog, this.dash)
@@ -403,8 +403,8 @@ export class Actors {
     })
 
     const gate = c.hazards.find((h) => h.kind === 'gate')
-    this.farm.visible = !!gate && visible(gate.x - 12, gate.x)
-    if (gate) this.farm.position.set(sx(gate.x - 0.3, cam), SURFACE + 14)
+    this.farm.visible = !!gate && visible(gate.x - this.farm.width / PX, gate.x)
+    if (gate) this.farm.position.set(sx(gate.x - 0.3, cam), SURFACE + 22)
   }
 
   private updateDash(run: Run, cam: number, dt: number) {

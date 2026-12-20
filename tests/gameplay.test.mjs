@@ -224,6 +224,18 @@ test('the same seed lays out the same course', () => {
   assert.notEqual(lay(7), lay(8))
 })
 
+test('farms come at 1200 m, then every 1200-1500 m', () => {
+  const c = new Course(new World(5), 0)
+  c.ensure(7000)
+  const gates = c.hazards.filter((h) => h.kind === 'gate').map((h) => h.x)
+  assert(gates.length >= 4, `${gates.length} farms in 7 km`)
+  assert(gates[0] >= 1200 && gates[0] < 1260, `first farm at ${gates[0]}`)
+  for (let i = 1; i < gates.length; i++) {
+    const gap = gates[i] - gates[i - 1]
+    assert(gap >= 1200 && gap < 1560, `farm ${i} ${gap.toFixed(0)} m after the last`)
+  }
+})
+
 test('winter freezes streams and a farm gate schedules a chase ender', () => {
   const c = new Course(new World(4, { season: 'winter', biome: 'farmland' }), 300)
   c.ensure(2000)

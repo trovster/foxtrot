@@ -84,7 +84,8 @@ export const PATTERNS: Pattern[] = [
   { name: 'fence and mud', biomes: ['farmland'], from: 60, weight: 2,
     air: '',
     ground: '...F.....MM...' },
-  { name: 'farm', biomes: ['farmland'], from: 250, weight: 2.5,
+  // never picked at random: Course puts one at FARM_FIRST, then one every FARM_GAP metres
+  { name: 'farm', biomes: ALL, from: 0, weight: 0,
     air: '',
     ground: '..G...........F.....' },
 
