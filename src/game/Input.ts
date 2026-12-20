@@ -14,7 +14,7 @@ export class Controls implements Input {
   press = false
   dive = false
   private keys = new Set<string>()
-  private pointers = new Map<number, { y: number; t: number; swiped: boolean }>()
+  private pointers = new Map<number, { y: number; t: number }>()
   /** Pause (P, Escape) and mute (M) keys. */
   onPause?: () => void
   onMute?: () => void
@@ -29,13 +29,14 @@ export class Controls implements Input {
     target.addEventListener('pointerdown', (e) => {
       if (!this.enabled) return
       target.setPointerCapture?.(e.pointerId)
-      this.pointers.set(e.pointerId, { y: e.clientY, t: e.timeStamp, swiped: false })
+      this.pointers.set(e.pointerId, { y: e.clientY, t: e.timeStamp })
       this.press = true
     })
     target.addEventListener('pointermove', (e) => {
       const p = this.pointers.get(e.pointerId)
-      if (!p || p.swiped || e.timeStamp - p.t > SWIPE_MS || e.clientY - p.y < SWIPE_PX) return
-      p.swiped = true
+      if (!p || e.timeStamp - p.t > SWIPE_MS || e.clientY - p.y < SWIPE_PX) return
+      // a swipe is a dive, not a hold: let go so the hop it began with stays small
+      this.pointers.delete(e.pointerId)
       this.dive = true
     })
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])

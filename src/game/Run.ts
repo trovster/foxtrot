@@ -47,8 +47,10 @@ export const BERRY_TIME = 4
 export const SLOWMO = 0.6
 export const SLOWMO_TIME = 1.8
 export const GUST = 0.15
-/** How far either side of a burrow's mouth a dive still finds it. */
-export const DIVE_REACH = 0.9
+/** How far either side of a burrow's mouth a dive still finds it (a swipe lands 50-100 ms after the touch that began it). */
+export const DIVE_REACH = 1.2
+/** A dive pounces from the hop a swipe starts with, but not from high in a full leap. */
+const DIVE_HEIGHT = 1.4
 const EDGE = 0.15
 
 /** One run: the fox, the course, the dog, the score. Pure and deterministic, stepped at a fixed 120 Hz. */
@@ -242,7 +244,7 @@ export class Run {
 
   private tryDive() {
     const d = this.dash
-    if (d.lane !== 'surface' || d.dive > 0 || d.y > 0.9) return
+    if (d.lane !== 'surface' || d.dive > 0 || d.y > DIVE_HEIGHT) return
     const b = this.course.hazards.find((h) => h.kind === 'burrow' && h.to && Math.abs(h.x + h.w / 2 - d.x) < DIVE_REACH)
     if (!b) return
     this.tunnel = this.course.tunnels.find((t) => t.x1 === b.to) ?? { x0: b.x, x1: b.to }
