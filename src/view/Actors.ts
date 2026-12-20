@@ -4,6 +4,7 @@ import { JUMP_V } from '../game/Dash'
 import type { Run, RunEvent } from '../game/Run'
 import { anims, frames, layer } from './Art'
 import { H, PX, SURFACE, TUNNEL_FLOOR, sx, view } from './Layout'
+import { drawArch } from './Roots'
 
 /** Sprite scales: the fox reads a little larger than his hitbox, which feels fair. */
 const DASH_SCALE = 0.48
@@ -97,9 +98,14 @@ function hazard(h: Hazard, winter: boolean): Container {
     case 'gate':
       c.addChild(sprite(frames['props/gate'], w / 2, 8, 0.62))
       break
-    case 'root':
-      c.addChild(sprite(frames['under-wide/roots'], w / 2, 6, 0.16))
+    case 'root': {
+      // a root arching out of the tunnel floor, each one its own shape
+      const g = new Graphics()
+      drawArch(g.context, h.id, 70 + (h.id % 5) * 9, h.h * PX * (0.95 + (h.id % 3) * 0.1))
+      g.x = w / 2
+      c.addChild(g)
       break
+    }
     case 'sheep': {
       const s = sprite(anims['sheep/walk'][0], w / 2, 6, SHEEP_SCALE)
       s.label = 'sheep'

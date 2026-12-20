@@ -70,10 +70,16 @@ Grids on a transparent background, with one item centred in each cell and nothin
 - **sheep** (2 × 2): a walk cycle.
 - **props** (4 × 3): fence A, fence B, dry-stone wall, round hay bale, bramble bush, mud patch, puddle, tall grass clump, burrow mound and hole, exit hole, farm gate, stream water.
 - **props-winter** (4 × 2): snowy versions of fence A, fence B, wall, hay bale and bramble, plus frozen stream, frosted tall grass, snowy burrow mound.
+
+The streams keep only their water (or ice) and rocks, in a rounded bowl with a dark rim, and the lip of grass or snow over each bank. `sprites.py` drops their painted bank soil, so a stream sits in the ground strip's own soil, whatever its colour.
 - **pickups** (4 × 2): apple, blackberries, feather, dandelion clock, sparkle, dust puff, splash, pawprint.
 - **under-wide** (2 × 2): sleeping badger family, dinosaur skeleton, rabbit warren with rabbits, spreading root system.
 - **under-small** (4 × 2): mole, ammonite, treasure chest with coins, mushrooms, sleeping hedgehog, acorn cache, old horseshoe, snail.
 - **farmstead** (one image): a farmhouse and barn with a gate, for the mid layer.
+
+## Roots
+
+`layers.py` paints the roots out of the ground strips: a strip repeats every 6.5 m, so its two roots passed several times a screen. The game draws its own instead (`src/view/Roots.ts`): 32 root systems that hang from the grass line, each set at a random spot, size and facing; roots arching out of the tunnel floor, each its own shape; and none under a stream. All are in the painted roots' flat orange (`#b65a34`).
 
 ## Still to paint
 

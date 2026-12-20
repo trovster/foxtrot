@@ -8,6 +8,7 @@ import { load } from './Art'
 import { Atmosphere } from './Atmosphere'
 import { H, resize, view } from './Layout'
 import { DEPTHS, names, Parallax } from './Parallax'
+import { Roots } from './Roots'
 
 export type Mode = 'title' | 'play' | 'paused' | 'over'
 
@@ -19,6 +20,7 @@ export class Stage {
   controls!: Controls
   parallax!: Parallax
   actors!: Actors
+  roots = new Roots()
   atmos!: Atmosphere
   /** Run options from the URL (?seed, ?at, ?biome, ?god…). */
   opts: RunOptions = {}
@@ -59,7 +61,7 @@ export class Stage {
     this.atmos = new Atmosphere()
     this.controls = new Controls(el)
     const [far, mid, near, ground] = this.parallax.strips.map((s) => s.c)
-    this.land.addChild(far, mid, this.atmos.haze, near, this.actors.back, ground, this.actors.under, this.actors.lane, this.actors.fx, this.actors.fore)
+    this.land.addChild(far, mid, this.atmos.haze, near, this.actors.back, ground, this.roots.c, this.actors.under, this.actors.lane, this.actors.fx, this.actors.fore)
     this.app.stage.addChild(this.parallax.sky, this.land, this.atmos.over, this.actors.hud, this.veil)
     try {
       this.logo.texture = await Assets.load<Texture>(`${import.meta.env.BASE_URL}assets/ui/logo-mask.png`)
@@ -148,6 +150,7 @@ export class Stage {
 
     const cam = r.dash.x
     this.parallax.update(cam, r.world, scaled)
+    this.roots.update(cam, r.course.hazards)
     this.land.tint = this.parallax.grade
     const before = Math.floor(this.actors.stride)
     this.actors.update(r, cam, scaled, (x) => r.world.season(x) === 'winter')

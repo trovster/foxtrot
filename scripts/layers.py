@@ -5,12 +5,13 @@
 
 - Depth strips (far, mid, near, ground) and the tunnel are made seamless: the right end is cross-faded into the left
   (premultiplied, so silhouettes keep clean edges), and the game tiles them. A new biome or season cross-fades in time.
-- Ground strips are shifted so the grass line sits exactly where the game's surface is (GRASS of the band height).
+- Ground strips lose their painted roots (the game draws its own) and are shifted so the grass line sits exactly where
+  the game's surface is (GRASS of the band height).
 - Skies are only compressed.
 """
 import sys
 from pathlib import Path
-from PIL import Image, ImageChops, ImageMath
+from PIL import Image, ImageChops, ImageFilter, ImageMath
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW, OUT = ROOT / 'art/raw', ROOT / 'src/art/layers'
@@ -48,6 +49,75 @@ def align_ground(im):
     return out
 
 
+def deroot(im):
+    """Paint out the roots hanging from the grass line: the game draws its own, every one different, so the strip's two
+    don't repeat across the screen. Root pixels are thin, bright orange strokes below the grass (bright against an
+    opening of the soil, which drops anything thinner than k); each row's run of them is filled from the soil either side,
+    since the bands of soil run sideways."""
+    w, h = im.size
+    g = grass_line(im)
+    half = im.convert('RGB').resize((w // 2, h // 2), Image.Resampling.BOX)
+    k = 15  # px at half size: wider than a root
+    soil = half.filter(ImageFilter.MinFilter(k)).filter(ImageFilter.MaxFilter(k))
+    hw, hh = half.size
+    a, b = half.load(), soil.load()
+    top, bottom = g // 2 + 3, min(hh, g // 2 + hh * 45 // 100)
+    cand = set()
+    for y in range(top, bottom):
+        for x in range(hw):
+            r, gg, bb = a[x, y]
+            sr, sg, sb = b[x, y]
+            if r - sr > 9 and gg - sg > 5 and r - bb > 80:
+                cand.add((x, y))
+    # pieces of one root (a tip the thresholds broke off) join across a pixel's gap; a root hangs from the grass line,
+    # is thin (little of its box filled) and reaches down a way; rocks and pebbles are none of those
+    grow = {(x + dx, y + dy) for (x, y) in cand for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+    keep = set()
+    seen = set()
+    for p0 in grow:
+        if p0 in seen:
+            continue
+        comp, stack = [p0], [p0]
+        seen.add(p0)
+        while stack:
+            x, y = stack.pop()
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    p = (x + dx, y + dy)
+                    if p in grow and p not in seen:
+                        seen.add(p)
+                        comp.append(p)
+                        stack.append(p)
+        xs = [p[0] for p in comp]; ys = [p[1] for p in comp]
+        bw, bh = max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
+        if bh >= 12 and min(ys) < top + 30 and len(comp) / (bw * bh) < 0.4:
+            keep.update(p for p in comp if p in cand)
+    mask = Image.new('L', (hw, hh))
+    mp = mask.load()
+    for p in keep:
+        mp[p] = 255
+    mask = mask.filter(ImageFilter.MaxFilter(5)).resize((w, h), Image.Resampling.BILINEAR).point(lambda v: 255 if v > 40 else 0)
+    # fill each masked run of a row from the soil either side of it: the bands of soil run sideways
+    out = im.copy()
+    src, m, o = im.load(), mask.load(), out.load()
+    for y in range(h):
+        x = 0
+        while x < w:
+            if not m[x, y]:
+                x += 1
+                continue
+            x0 = x
+            while x < w and m[x, y]:
+                x += 1
+            l, r = src[max(0, x0 - 2), y], src[min(w - 1, x + 1), y]
+            n = x - x0 + 1
+            for i in range(x0, x):
+                t = (i - x0 + 1) / n
+                o[i, y] = tuple(round(l[c] + (r[c] - l[c]) * t) for c in range(3)) + (src[i, y][3],)
+    soft = mask.filter(ImageFilter.GaussianBlur(1.2))
+    return Image.composite(out, im, soft)
+
+
 def seamless(im):
     """Cross-fade the right end into the left so the strip tiles (the result is SEAM narrower). Blends premultiplied colour,
     so a silhouette fading out doesn't drag in the dark colour of transparent pixels."""
@@ -77,7 +147,7 @@ def build(src):
     else:
         im = clean_alpha(im)
         if name.endswith('-ground'):
-            im = align_ground(im)
+            im = align_ground(deroot(im))
         im = seamless(im)
     out = OUT / f'{name}.webp'
     im.save(out, quality=QUALITY, method=6)
