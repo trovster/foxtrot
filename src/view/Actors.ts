@@ -135,6 +135,7 @@ export class Actors {
   private dogPhase = 0
   private dogStop = 0
   private gateX = -Infinity
+  private gateT = 0
   private t = 0
 
   constructor() {
@@ -216,6 +217,7 @@ export class Actors {
         break
       case 'chase':
         this.gateX = e.x ?? d.x
+        this.gateT = 0
         this.dogX = this.gateX
         this.dogStop = 0
         break
@@ -373,8 +375,9 @@ export class Actors {
       tex = frames['dog-extra/sit']
       scale = DOG_EXTRA_SCALE
     } else if (ch.state === 'on') {
-      // out of the gate it keeps pace with the gate for a moment, then holds its gap
-      this.dogX = Math.max(this.gateX, run.dash.x - ch.gap)
+      // it bursts out of the gate on Dash's tail and gathers speed, dropping back to its real gap
+      this.gateT += dt
+      this.dogX = Math.max(this.gateX - 1.5 + this.gateT * run.base * 0.5, run.dash.x - ch.gap)
       this.dogPhase += dt * Math.max(14, run.base * 3)
     } else {
       // stopped: run up to the obstacle, skid, then sit and bark (or sniff at the burrow)
