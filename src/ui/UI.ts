@@ -1,0 +1,267 @@
+import type { Sound } from '../audio/Sound'
+import { BERRY_TIME, BOOST_TIME, SLOWMO_TIME, type RunEvent } from '../game/Run'
+import type { Stage } from '../view/Stage'
+
+const BASE = import.meta.env.BASE_URL
+const BEST_KEY = 'foxtrot:best'
+const MUTE_KEY = 'foxtrot:muted'
+const CARDS = ['dash', 'run', 'leap', 'burrow']
+
+const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`
+const SPEAKER = '<path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/>'
+const LINES = (d: string) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>`
+const ICONS = {
+  on: svg(SPEAKER + LINES('M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12')),
+  off: svg(SPEAKER + LINES('M15 9l6 6m0-6l-6 6')),
+  pause: svg('<path d="M7 5h3v14H7zM14 5h3v14h-3z" fill="currentColor"/>'),
+  back: svg(LINES('M15 5l-7 7 7 7')),
+}
+const metres = (n: number) => `${Math.floor(n).toLocaleString('en-GB')} m`
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = '', parent?: HTMLElement) {
+  const e = document.createElement(tag)
+  e.className = cls
+  e.innerHTML = html
+  parent?.append(e)
+  return e
+}
+
+function btn(html: string, cls: string, fn: () => void, parent: HTMLElement, label?: string) {
+  const b = el('button', cls, html, parent)
+  b.type = 'button'
+  b.onclick = fn
+  if (label) b.setAttribute('aria-label', label)
+  return b
+}
+
+/** Title, HUD, pause, game over, Meet Dash and the rotate prompt: plain DOM over the canvas. */
+export class UI {
+  private root = el('div', 'ui', '', document.body)
+  private best = Number(localStorage.getItem(BEST_KEY)) || 0
+  private muted = localStorage.getItem(MUTE_KEY) === '1'
+  private screens: Record<'title' | 'hud' | 'pause' | 'over' | 'meet', HTMLElement>
+  private dist: HTMLElement
+  private bestHud: HTMLElement
+  private combo: HTMLElement
+  private powers: Record<'apple' | 'berries' | 'feather' | 'dandelion', HTMLElement>
+  private bestTitle: HTMLElement
+  private result: HTMLElement
+  private sounds: HTMLButtonElement[] = []
+  private lastCombo = 1
+  private overTimer = 0
+
+  private stage: Stage
+  private sound: () => Sound | null
+
+  constructor(stage: Stage, sound: () => Sound | null) {
+    this.stage = stage
+    this.sound = sound
+    const r = this.root
+    // the stage draws the logo live (the scene through the letters) into this box; the image stands in until it does
+    const title = el('section', 'title', `<h1 class="logo"><img src="${BASE}assets/ui/logo.webp" alt="Foxtrot"></h1><p class="tag">Meet Dash. Run wild.</p>`, r)
+    const logo = title.querySelector<HTMLElement>('.logo')!
+    stage.logoRect = () => (title.classList.contains('on') ? logo.getBoundingClientRect() : null)
+    if (stage.hasLiveLogo) logo.classList.add('live')
+    const row = el('div', 'row', '', title)
+    btn('Run', 'btn big', () => this.play(), row)
+    const row2 = el('div', 'row', '', title)
+    btn('Meet Dash', 'btn alt', () => this.show('meet'), row2)
+    this.sounds.push(btn('', 'btn alt ib', () => this.toggleSound(), row2, 'Sound'))
+    this.bestTitle = el('p', 'best', '', title)
+
+    const hud = el('section', 'hud', '', r)
+    const score = el('div', 'score', '', hud)
+    this.dist = el('b', '', '0 m', score)
+    this.bestHud = el('small', '', '', score)
+    this.combo = el('div', 'combo', '', hud)
+    const pw = el('div', 'powers', '', hud)
+    this.powers = {
+      apple: el('i', 'pw apple', '', pw),
+      berries: el('i', 'pw berries', '', pw),
+      feather: el('i', 'pw feather', '', pw),
+      dandelion: el('i', 'pw dandelion', '', pw),
+    }
+    btn(ICONS.pause, 'btn alt ib pause', () => this.pauseNow(), hud, 'Pause')
+
+    const pause = el('section', 'panel paused', '<h2>Paused</h2>', r)
+    btn('Resume', 'btn', () => this.resume(), pause)
+    btn('Restart', 'btn alt', () => this.play(), pause)
+    this.sounds.push(btn('', 'btn alt', () => this.toggleSound(), pause))
+    btn('Quit', 'btn alt', () => this.toTitle(), pause)
+
+    const over = el('section', 'panel over', '', r)
+    this.result = el('div', 'result', '', over)
+    btn('Run again', 'btn', () => this.play(), over)
+    btn('Menu', 'btn alt', () => this.toTitle(), over)
+
+    const meet = el('section', 'meet', '', r)
+    const cards = el('div', 'cards', '', meet)
+    for (const c of CARDS) cards.insertAdjacentHTML('beforeend', `<img class="card" src="${BASE}assets/img/cards/dash-${c}.webp" alt="Dash: ${c}" draggable="false">`)
+    btn(ICONS.back + ' Back', 'btn alt back', () => this.show('title'), meet)
+
+    el('div', 'rotate', `<div class="logo"><img src="${BASE}assets/ui/logo.webp" alt="Foxtrot"></div><p>Turn your device sideways to run.</p>`, r)
+
+    this.screens = { title, hud, pause, over, meet }
+    this.show('title')
+    this.paintSound()
+
+    stage.controls.onPause = () => {
+      if (stage.mode === 'play') this.pauseNow()
+      else if (stage.mode === 'paused') this.resume()
+    }
+    stage.controls.onMute = () => this.toggleSound()
+    stage.onEvent = (e) => this.event(e)
+    stage.onFrame = () => this.frame()
+    stage.onFootfall = () => {
+      if (stage.mode === 'play') this.sound()?.patter(stage.run.dash.lane === 'tunnel')
+    }
+    // losing focus or turning to portrait pauses a run
+    const away = () => {
+      if (stage.mode === 'play') this.pauseNow()
+    }
+    addEventListener('blur', away)
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) away()
+      this.sound()?.setPaused(document.hidden)
+    })
+    matchMedia('(orientation: portrait)').addEventListener('change', (m) => m.matches && away())
+    // Enter or Space starts a run from the title and game over screens
+    addEventListener('keydown', (e) => {
+      if ((e.code === 'Enter' || e.code === 'Space') && (stage.mode === 'title' || stage.mode === 'over') && !this.screens.meet.classList.contains('on')) {
+        e.preventDefault()
+        if (stage.mode === 'title' || this.screens.over.classList.contains('on')) this.play()
+      }
+    })
+  }
+
+  private show(name: keyof UI['screens'] | null) {
+    for (const [k, s] of Object.entries(this.screens)) s.classList.toggle('on', k === name || (k === 'hud' && name === 'pause'))
+    this.root.dataset.screen = name ?? ''
+    if (name === 'title') this.bestTitle.textContent = this.best ? `Best ${metres(this.best)}` : ''
+    this.sound()?.click()
+  }
+
+  private play() {
+    clearTimeout(this.overTimer)
+    this.stage.play()
+    this.lastCombo = 1
+    this.bestHud.textContent = this.best ? `best ${metres(this.best)}` : ''
+    this.show('hud')
+  }
+
+  private pauseNow() {
+    this.stage.pause(true)
+    this.show('pause')
+  }
+
+  private resume() {
+    this.stage.pause(false)
+    this.show('hud')
+  }
+
+  private toTitle() {
+    clearTimeout(this.overTimer)
+    this.stage.title()
+    this.show('title')
+  }
+
+  private toggleSound() {
+    this.muted = !this.muted
+    localStorage.setItem(MUTE_KEY, this.muted ? '1' : '0')
+    this.sound()?.setMuted(this.muted)
+    this.paintSound()
+  }
+
+  private paintSound() {
+    for (const b of this.sounds) b.innerHTML = b.classList.contains('ib') ? ICONS[this.muted ? 'off' : 'on'] : `Sound: ${this.muted ? 'off' : 'on'}`
+  }
+
+  get isMuted() {
+    return this.muted
+  }
+
+  private event(e: RunEvent) {
+    const s = this.sound()
+    if (!s || this.stage.mode === 'title') return
+    switch (e.type) {
+      case 'jump': return s.jump()
+      case 'land': return s.land()
+      case 'clear': return s.clear(e.value ?? 1)
+      case 'near': return s.near()
+      case 'pickup': return s.pickup(e.kind ?? '')
+      case 'hit': return s.hit(e.kind ?? '')
+      case 'mud': return s.mud()
+      case 'splash': return e.kind === 'puddle' && s.patter()
+      case 'dive': return s.dive()
+      case 'chase': return s.woof()
+      case 'escape': return s.woof()
+      case 'swept':
+        s.splash()
+        s.over()
+        return this.gameOver()
+      case 'caught':
+        s.woof()
+        s.over()
+        return this.gameOver()
+    }
+  }
+
+  private gameOver() {
+    const r = this.stage.run
+    const score = r.score
+    const fresh = score > this.best
+    if (fresh) {
+      this.best = score
+      localStorage.setItem(BEST_KEY, String(score))
+    }
+    this.result.innerHTML =
+      `<h2>${r.over === 'caught' ? 'Caught!' : 'Swept away!'}</h2>` +
+      `<p class="sub">${r.over === 'caught' ? 'The sheepdog got a lick in. Dash will be back.' : 'Dash bobs off downstream, grinning.'}</p>` +
+      `<dl><dt>Distance</dt><dd>${metres(r.distance)}</dd>` +
+      `<dt>Bonus</dt><dd>+${metres(r.bonus)}${r.apples ? ` <small>(${r.apples} apple${r.apples === 1 ? '' : 's'})</small>` : ''}</dd>` +
+      `<dt>Score</dt><dd><b>${metres(score)}</b></dd>` +
+      `<dt>Best</dt><dd>${fresh ? '<em>New best!</em>' : metres(this.best)}</dd></dl>`
+    this.overTimer = window.setTimeout(() => this.show('over'), 1300)
+  }
+
+  private frame() {
+    const st = this.stage
+    const r = st.run
+    if (st.mode !== 'play' && st.mode !== 'paused') {
+      if (st.mode === 'title') this.ambient(0)
+      return
+    }
+    this.dist.textContent = metres(r.score)
+    const m = r.multiplier
+    this.combo.textContent = m > 1 ? `×${m}` : ''
+    this.combo.classList.toggle('on', m > 1)
+    if (m > this.lastCombo) {
+      this.combo.classList.remove('bump')
+      void this.combo.offsetWidth
+      this.combo.classList.add('bump')
+    }
+    this.lastCombo = m
+    const d = r.dash
+    const set = (k: keyof UI['powers'], p: number) => {
+      this.powers[k].classList.toggle('on', p > 0)
+      this.powers[k].style.setProperty('--p', String(Math.max(0, Math.min(1, p))))
+    }
+    set('apple', d.boost / BOOST_TIME)
+    set('berries', d.invincible / BERRY_TIME)
+    set('feather', d.feather || d.featherJump ? 1 : 0)
+    set('dandelion', r.slowmo / SLOWMO_TIME)
+    if (this.sound()) this.sound()!.rate = r.slowmo > 0 ? 0.8 : 1
+    this.ambient(r.gust > 0 ? 1 : 0)
+  }
+
+  /** Feed the weather and the time of day to the sound beds. */
+  private ambient(gust: number) {
+    const s = this.sound()
+    if (!s) return
+    const r = this.stage.run
+    const w = this.stage.atmos.weather
+    const sky = r.world.sky(r.dash.x)
+    const dawn = (sky.a === 'dawn' ? 1 - sky.t : 0) + (sky.b === 'dawn' ? sky.t : 0)
+    s.update(1 / 60, { wind: w.wind, rain: w.rain, dark: r.world.darkness(r.dash.x), dawn, gust })
+  }
+}

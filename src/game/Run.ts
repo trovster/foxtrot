@@ -75,7 +75,10 @@ export class Run {
   inMud = false
   tunnel: Span | null = null
 
-  constructor(public opts: RunOptions = {}) {
+  opts: RunOptions
+
+  constructor(opts: RunOptions = {}) {
+    this.opts = opts
     this.world = new World(opts.seed ?? 1, opts.overrides)
     this.start = opts.at ?? 0
     this.dash.x = this.start

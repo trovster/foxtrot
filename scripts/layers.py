@@ -3,18 +3,18 @@
     python3 scripts/layers.py            # every raw layer that is newer than its WebP
     python3 scripts/layers.py --all      # all of them
 
-- Depth strips (far, mid, near, ground) get a feathered left edge: the game overlaps each copy on the one before,
-  so neighbouring images (even from another biome or season) cross-fade instead of meeting at a hard seam.
+- Depth strips (far, mid, near, ground) and the tunnel are made seamless: the right end is cross-faded into the left
+  (premultiplied, so silhouettes keep clean edges), and the game tiles them. A new biome or season cross-fades in time.
 - Ground strips are shifted so the grass line sits exactly where the game's surface is (GRASS of the band height).
-- The tunnel is made seamless for tiling. Skies are only compressed.
+- Skies are only compressed.
 """
 import sys
 from pathlib import Path
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageMath
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW, OUT = ROOT / 'art/raw', ROOT / 'src/art/layers'
-FEATHER = 0.06   # share of the width cross-faded into the previous copy
+SEAM = 0.12      # share of the width cross-faded to make a strip tile
 GRASS = 40 / 440  # grass line within the ground band (design units 640-1080, surface at 680)
 QUALITY = 80
 
@@ -23,16 +23,6 @@ def clean_alpha(im):
     """The generator paints interiors at alpha ~250 and leaves faint haze: snap both."""
     r, g, b, a = im.split()
     return Image.merge('RGBA', (r, g, b, a.point(lambda v: 0 if v < 10 else 255 if v > 240 else v)))
-
-
-def feather(im):
-    n = round(im.width * FEATHER)
-    ramp = Image.linear_gradient('L').rotate(90).resize((n, im.height))  # 0 at the left edge -> 255
-    ramp = ramp.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-    a = im.getchannel('A')
-    a.paste(ImageChops.multiply(a.crop((0, 0, n, im.height)), ramp), (0, 0))
-    im.putalpha(a)
-    return im
 
 
 def grass_line(im):
@@ -59,12 +49,23 @@ def align_ground(im):
 
 
 def seamless(im):
-    """Cross-fade the right end into the left so the strip tiles."""
-    n = round(im.width * 0.1)
+    """Cross-fade the right end into the left so the strip tiles (the result is SEAM narrower). Blends premultiplied colour,
+    so a silhouette fading out doesn't drag in the dark colour of transparent pixels."""
+    n = round(im.width * SEAM)
     w = im.width - n
-    out = im.crop((0, 0, w, im.height))
-    ramp = Image.linear_gradient('L').rotate(90).resize((n, im.height)).transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-    out.paste(Image.composite(im.crop((0, 0, n, im.height)), im.crop((w, 0, im.width, im.height)), ramp), (0, 0))
+    h = im.height
+    ramp = Image.linear_gradient('L').rotate(90).resize((n, h))  # 0 at the left -> 255
+    ramp = ramp.point(lambda v: round(255 * (v / 255) ** 2 * (3 - 2 * v / 255)))  # smoothstep
+    a, b = im.crop((0, 0, n, h)), im.crop((w, 0, im.width, h))  # a fades in over b
+    alpha = Image.composite(a.getchannel('A'), b.getchannel('A'), ramp)
+    bands = []
+    for i in range(3):
+        pa = ImageChops.multiply(a.getchannel(i), a.getchannel('A'))
+        pb = ImageChops.multiply(b.getchannel(i), b.getchannel('A'))
+        p = Image.composite(pa, pb, ramp)
+        bands.append(ImageMath.lambda_eval(lambda e: e['convert'](e['min'](e['p'] * 255 / e['max'](e['q'], 1), 255), 'L'), p=p, q=alpha))
+    out = im.crop((0, 0, w, h))
+    out.paste(Image.merge('RGBA', (*bands, alpha)), (0, 0))
     return out
 
 
@@ -73,13 +74,11 @@ def build(src):
     im = Image.open(src).convert('RGBA')
     if name.startswith('sky-'):
         im = im.convert('RGB')
-    elif name == 'tunnel':
-        im = seamless(clean_alpha(im))
     else:
         im = clean_alpha(im)
         if name.endswith('-ground'):
             im = align_ground(im)
-        im = feather(im)
+        im = seamless(im)
     out = OUT / f'{name}.webp'
     im.save(out, quality=QUALITY, method=6)
     return out

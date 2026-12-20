@@ -94,11 +94,12 @@ export class Course {
   private ids = 0
   private scripted = 0
 
-  constructor(
-    public world: World,
-    start: number,
-    private opts: CourseOptions = {},
-  ) {
+  world: World
+  private opts: CourseOptions
+
+  constructor(world: World, start: number, opts: CourseOptions = {}) {
+    this.world = world
+    this.opts = opts
     this.rng = { s: Math.imul(world.seed, 7919) + 1 }
     this.end = start + (opts.script ? 6 : 25) // a clear run-up
     this.nextVignette = start + 6

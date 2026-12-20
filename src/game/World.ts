@@ -53,10 +53,13 @@ export interface Overrides {
 }
 
 export class World {
-  constructor(
-    public seed = 1,
-    public o: Overrides = {},
-  ) {}
+  seed: number
+  o: Overrides
+
+  constructor(seed = 1, o: Overrides = {}) {
+    this.seed = seed
+    this.o = o
+  }
 
   biome(d: number): Biome {
     return this.o.biome ?? BIOMES[Math.floor(mod(d, BIOME_LENGTH * BIOMES.length) / BIOME_LENGTH)]

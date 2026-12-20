@@ -42,6 +42,8 @@ export default defineConfig(({ mode }) => {
     base: './',
     plugins: [offline, { name: 'site-metadata', transformIndexHtml: (html) => html.replaceAll('__SITE_URL__', site) }],
     build: {
+      // the Pixi engine chunk is ~620 kB on its own
+      chunkSizeWarningLimit: 700,
       rolldownOptions: {
         output: {
           entryFileNames: 'assets/ui/[name]-[hash].js',
