@@ -192,10 +192,13 @@ test('a run is caught when it keeps stumbling in a chase', () => {
   assert.equal(r.over, 'caught')
 })
 
-test('falling into a stream sweeps Dash away', () => {
-  const r = new Run({ seed: 1, script: [PATTERNS.find((p) => p.name === 'brook')], speed: 8 })
-  for (let i = 0; i < 120 * 10 && !r.over; i++) r.step(NO_INPUT)
-  assert.equal(r.over, 'swept')
+test('running into a stream, however narrow and fast, sweeps Dash away', () => {
+  const narrow = { name: 'narrow', biomes: ['meadow'], from: 0, weight: 0, air: '', ground: '....~.....' }
+  for (const [pattern, speed] of [[PATTERNS.find((p) => p.name === 'brook'), 8], [narrow, 8], [narrow, MAX_SPEED]]) {
+    const r = new Run({ seed: 1, script: [pattern], speed })
+    for (let i = 0; i < 120 * 10 && !r.over; i++) r.step(NO_INPUT)
+    assert.equal(r.over, 'swept', `${pattern.name} at ${speed} m/s`)
+  }
 })
 
 test('distance gives the biome, season and time of day', () => {

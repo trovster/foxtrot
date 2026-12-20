@@ -61,7 +61,8 @@ export class Dash {
   /** The run's highest point this jump (for tests and the camera). */
   apex = 0
 
-  /** One step of vertical motion against `floor` (the ground height under x, or null over water). */
+  /** One step of vertical motion against `floor` (the ground height under x for a fox coming from height y, or null
+   *  over water). */
   move(dt: number, input: Input, floor: (x: number, y: number) => number | null): 'jump' | 'land' | null {
     let event: 'jump' | 'land' | null = null
     if (input.press) this.buffer = BUFFER
@@ -91,13 +92,14 @@ export class Dash {
       }
       const g = (rising && holding ? G_UP : G_DOWN) * (this.featherJump ? FEATHER : 1)
       this.vy -= g * dt
+      const from = this.y
       this.y += this.vy * dt
       if (this.lane === 'tunnel' && this.y > TUNNEL_CEIL) {
         this.y = TUNNEL_CEIL
         this.vy = Math.min(this.vy, 0)
       }
       this.apex = Math.max(this.apex, this.y)
-      const f = floor(this.x, this.y)
+      const f = floor(this.x, from)
       if (f !== null && this.vy <= 0 && this.y <= f) {
         this.y = f
         this.vy = 0

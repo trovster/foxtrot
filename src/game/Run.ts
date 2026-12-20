@@ -150,9 +150,11 @@ export class Run {
     if (Math.round(this.t / dt) % 120 === 0) this.course.prune(d.x)
   }
 
-  /** Ground height under x for a fox at height y: null over open water, a hay bale's top once above it. */
+  /** Ground height under x for a fox at height y: null over open water, a hay bale's top once above it. Below ground
+   *  level he is already in a stream, with no bank to climb back onto. */
   floor(x: number, y: number): number | null {
     if (this.dash.lane === 'tunnel') return 0
+    if (y < 0) return null
     let f = 0
     for (const h of this.course.hazards) {
       if (h.kind === 'stream' && x > h.x + EDGE && x < h.x + h.w - EDGE) return null
