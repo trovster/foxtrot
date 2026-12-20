@@ -3,8 +3,8 @@
     python3 scripts/icons.py      (after scripts/logo.py)
 
 Icons: Dash's head (art/raw/icon.png) full bleed on the dusk teal; the operating system rounds the corners.
-Social card: public/assets/img/og-image.jpg, 1200 x 630: a painted meadow, Dash seated in the middle (cut out of the
-DASH card) and the logo.
+Social card: public/assets/img/og-image.jpg, 1200 x 630: a painted meadow, Dash seated on the left (cut out of the
+DASH card) and the logo to his right, halfway between the top and the ground.
 """
 from collections import deque
 from pathlib import Path
@@ -73,20 +73,24 @@ def og():
     W, H = 1200, 630
     card = paint('sky-day', 'spring').crop((160, 0, 1760, 840)).resize((W, H), Image.LANCZOS)
     grass = round(680 * H / 840)
-    # Dash as he sits on the DASH card, cut out of the painting, in the middle of the meadow
+    # Dash as he sits on the DASH card, cut out of the painting, on the left of the meadow
     card_art = Image.open(ROOT / 'art/raw/card-dash.png').convert('RGB')
     mask = fox_mask(card_art, (int(card_art.width * 0.6), int(card_art.height * 0.62)))
     fox = card_art.convert('RGBA')
     fox.putalpha(mask)
     fox = fox.crop(mask.getbbox())
-    fh = 280
+    fh = 330
     fox = fox.resize((round(fox.width * fh / fox.height), fh), Image.LANCZOS)
-    card.alpha_composite(fox, ((W - fox.width) // 2, grass - 14 - fh))
-    # the lettering in solid cream with a soft teal shadow, so it reads over the scene
+    fx = 90
+    card.alpha_composite(fox, (fx, grass - 14 - fh))
+    # the lettering in solid cream with a soft teal shadow, so it reads over the scene: to Dash's right, its middle halfway
+    # between the top and the ground
     mask = Image.open(UI / 'logo-mask.png').getchannel('A')
-    lw = 860
+    mask = mask.crop(mask.getbbox())
+    left = fx + fox.width + 60
+    lw = W - 70 - left
     mask = mask.resize((lw, lw * mask.height // mask.width), Image.LANCZOS)
-    at = ((W - lw) // 2, 30)
+    at = (left, grass // 2 - mask.height // 2)
     shadow = Image.new('RGBA', mask.size, (14, 40, 40, 255))
     shadow.putalpha(mask.filter(ImageFilter.GaussianBlur(9)).point(lambda v: v * 150 // 255))
     card.alpha_composite(shadow, (at[0], at[1] + 6))
