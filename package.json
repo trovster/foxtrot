@@ -1,0 +1,21 @@
+{
+  "name": "foxtrot",
+  "description": "Meet Dash. Run wild.",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "test": "node --test tests/*.test.mjs",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "startup": "python3 scripts/startup-images.py > /dev/null"
+  },
+  "devDependencies": {
+    "typescript": "~7.0.2",
+    "vite": "^8.4.3"
+  },
+  "dependencies": {
+    "pixi.js": "^8.24.0"
+  }
+}
