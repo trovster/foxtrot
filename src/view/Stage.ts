@@ -12,11 +12,18 @@ import { DEPTHS, names, Parallax } from './Parallax'
 export type Mode = 'title' | 'play' | 'paused' | 'over'
 /** The title screen's gentle trot (m/s). */
 const TROT = 4.5
+/** The title's loop (s): trot, slow to a stop, sit a while (a flick of the tail), set off again. */
+const IDLE = 15
+const idleSpeed = (t: number) => {
+  const e = (k: number) => k * k * (3 - 2 * k)
+  return TROT * (t < 8 ? 1 : t < 9.5 ? 1 - e((t - 8) / 1.5) : t < 14 ? 0 : e(t - 14))
+}
 
 /** The Pixi app and the run it shows: fixed-step simulation, then one render of the scene. */
 export class Stage {
   app = new Application()
   mode: Mode = 'title'
+  private idle = 0
   run!: Run
   controls!: Controls
   parallax!: Parallax
@@ -110,6 +117,7 @@ export class Stage {
   }
 
   title() {
+    this.idle = 0
     this.mode = 'title'
     this.controls.enabled = false
     this.begin({ ...this.opts, script: [], speed: TROT, god: true })
@@ -133,6 +141,7 @@ export class Stage {
     const r = this.run
     if (this.mode === 'paused') return
     if (this.mode !== 'over' && !(this.mode === 'title' && this.still)) {
+      if (this.mode === 'title') r.opts.speed = idleSpeed((this.idle = (this.idle + dt) % IDLE))
       this.acc += dt * r.timeScale
       while (this.acc >= STEP) {
         r.step(this.mode === 'play' ? this.controls : NO_INPUT)

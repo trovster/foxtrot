@@ -69,6 +69,8 @@ export class Run {
   events: RunEvent[] = []
   speed = 0
   base = 0
+  /** Eased speed multiplier: hits and mud bite quickly, recovery is gradual, so the scroll never jolts. */
+  mult = 1
   slowmo = 0
   gust = 0
   gustDir = 0
@@ -121,8 +123,8 @@ export class Run {
     if (this.inMud && d.invincible <= 0) m *= MUD
     if (d.boost > 0) m *= BOOST
     if (this.gust > 0) m *= 1 + GUST * this.gustDir
-    if (!d.grounded) m *= d.airBoost
-    this.speed = this.base * m
+    this.mult += (m - this.mult) * (1 - Math.exp(-dt / (m < this.mult ? 0.1 : 0.35)))
+    this.speed = this.base * this.mult * (d.grounded ? 1 : d.airBoost)
     d.x += this.speed * dt
     this.course.ensure(d.x)
     for (const h of this.course.hazards) if (h.vx) h.x += h.vx * dt
