@@ -4,7 +4,7 @@
 
 Icons: Dash's head (art/raw/icon.png) full bleed on the dusk teal; the operating system rounds the corners.
 Social card: public/assets/img/og-image.jpg, 1200 x 630: a painted meadow, Dash seated on the left (cut out of the
-DASH card) and the logo to his right, halfway between the top and the ground.
+DASH card) and the logo to his right, standing on the grass.
 """
 from collections import deque
 from pathlib import Path
@@ -83,14 +83,18 @@ def og():
     fox = fox.resize((round(fox.width * fh / fox.height), fh), Image.LANCZOS)
     fx = 90
     card.alpha_composite(fox, (fx, grass - 14 - fh))
-    # the lettering in solid cream with a soft teal shadow, so it reads over the scene: to Dash's right, its middle halfway
-    # between the top and the ground
+    # the lettering in solid cream with a soft teal shadow, so it reads over the scene: to Dash's right, standing on the
+    # grass as he sits on it; padded, so the shadow's blur fades out instead of stopping at the letters' box
     mask = Image.open(UI / 'logo-mask.png').getchannel('A')
     mask = mask.crop(mask.getbbox())
     left = fx + fox.width + 60
     lw = W - 70 - left
     mask = mask.resize((lw, lw * mask.height // mask.width), Image.LANCZOS)
-    at = (left, grass // 2 - mask.height // 2)
+    pad = 40
+    padded = Image.new('L', (mask.width + pad * 2, mask.height + pad * 2))
+    padded.paste(mask, (pad, pad))
+    mask = padded
+    at = (left - pad, grass - 14 - (mask.height - pad))
     shadow = Image.new('RGBA', mask.size, (14, 40, 40, 255))
     shadow.putalpha(mask.filter(ImageFilter.GaussianBlur(9)).point(lambda v: v * 150 // 255))
     card.alpha_composite(shadow, (at[0], at[1] + 6))
