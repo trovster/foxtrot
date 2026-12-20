@@ -6,6 +6,8 @@ const BASE = import.meta.env.BASE_URL
 const BEST_KEY = 'foxtrot:best'
 const MUTE_KEY = 'foxtrot:muted'
 const CARDS = ['dash', 'run', 'leap', 'burrow']
+/** ms the game over panel ignores input for, as it comes up at once: one last mashed jump doesn't press Run again. */
+const ARM = 500
 
 const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`
 const SPEAKER = '<path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/>'
@@ -64,7 +66,6 @@ export class UI {
   private result: HTMLElement
   private sounds: HTMLButtonElement[] = []
   private lastCombo = 1
-  private overTimer = 0
 
   private stage: Stage
   private sound: () => Sound | null
@@ -142,12 +143,12 @@ export class UI {
     })
     matchMedia('(orientation: portrait)').addEventListener('change', (m) => m.matches && away())
     // Enter or Space starts a run from the title and game over screens (a focused button keeps its own key; a held key
-    // auto-repeating as the game over panel appears doesn't skip it)
+    // auto-repeating, or one last jump, as the game over panel appears doesn't skip it)
     addEventListener('keydown', (e) => {
       if (e.repeat || e.target instanceof HTMLButtonElement) return
       if ((e.code === 'Enter' || e.code === 'Space') && (stage.mode === 'title' || stage.mode === 'over') && !this.screens.meet.classList.contains('on')) {
         e.preventDefault()
-        if (stage.mode === 'title' || this.screens.over.classList.contains('on')) this.play()
+        if (stage.mode === 'title' || !this.screens.over.inert) this.play()
       }
     })
   }
@@ -199,7 +200,6 @@ export class UI {
   }
 
   private play() {
-    clearTimeout(this.overTimer)
     this.sound()?.setPaused(false)
     this.stage.play()
     this.lastCombo = 1
@@ -208,7 +208,7 @@ export class UI {
   }
 
   private pauseNow() {
-    if (this.stage.mode !== 'play') return // e.g. the moment between a fall and the game over panel
+    if (this.stage.mode !== 'play') return
     this.stage.pause(true)
     this.show('pause')
     this.sound()?.setPaused(true)
@@ -221,7 +221,6 @@ export class UI {
   }
 
   private toTitle() {
-    clearTimeout(this.overTimer)
     this.sound()?.setPaused(false)
     this.stage.title()
     this.show('title')
@@ -283,7 +282,10 @@ export class UI {
       `<dt>Bonus</dt><dd>+${metres(r.bonus)}${r.apples ? ` <small>(${r.apples} apple${r.apples === 1 ? '' : 's'})</small>` : ''}</dd>` +
       `<dt>Score</dt><dd><b>${metres(score)}</b></dd>` +
       `<dt>Best</dt><dd>${fresh ? '<em>New best!</em>' : metres(this.best)}</dd></dl>`
-    this.overTimer = window.setTimeout(() => this.show('over'), 1300)
+    const panel = this.screens.over
+    panel.inert = true
+    setTimeout(() => (panel.inert = false), ARM)
+    this.show('over')
   }
 
   private frame(dt: number) {
