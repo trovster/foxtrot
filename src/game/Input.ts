@@ -43,8 +43,8 @@ export class Controls implements Input {
       target.addEventListener(type, (e) => this.pointers.delete((e as PointerEvent).pointerId))
 
     addEventListener('keydown', (e) => {
-      if (e.code === 'KeyP' || e.code === 'Escape') return this.onPause?.()
-      if (e.code === 'KeyM') return this.onMute?.()
+      if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat) return this.onPause?.()
+      if (e.code === 'KeyM' && !e.repeat) return this.onMute?.()
       if (!this.enabled) return
       if (JUMP.has(e.code)) {
         e.preventDefault()

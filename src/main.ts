@@ -35,17 +35,26 @@ stage.opts = {
 }
 
 const fill = document.getElementById('splash-fill')
-await stage.init(document.querySelector<HTMLElement>('#app')!, (p) => fill?.style.setProperty('width', `${4 + p * 96}%`))
+try {
+  await stage.init(document.querySelector<HTMLElement>('#app')!, (p) => fill?.style.setProperty('width', `${4 + p * 96}%`))
+} catch (e) {
+  document.getElementById('splash')!.insertAdjacentHTML(
+    'beforeend',
+    '<p style="position:absolute;inset:auto 0 12%;margin:0;text-align:center;color:#fff4e3;font:600 18px system-ui">Foxtrot needs WebGL, which this browser has turned off.</p>',
+  )
+  throw e
+}
 
-// Sound starts on the first tap or key (iOS only allows audio from a gesture).
+// Sound starts on the first tap or key: browsers only let audio start from a gesture, and for touch that is the end of a
+// tap, not its start. Later gestures resume it if the system suspended it.
 let sound: Sound | null = null
 const ui = new UI(stage, () => sound)
 const wake = () => {
-  if (sound) return
+  if (sound) return sound.resume()
   sound = new Sound()
   sound.setMuted(ui.isMuted)
 }
-for (const type of ['pointerdown', 'keydown']) addEventListener(type, wake, { capture: true })
+for (const type of ['pointerup', 'keydown', 'click']) addEventListener(type, wake, { capture: true })
 
 // Loading screen (inline in index.html): fade it out once the first frames are up.
 const splash = document.getElementById('splash')

@@ -270,6 +270,7 @@ export class Run {
   }
 
   private end(how: Over) {
+    if (this.over) return // swept and caught in the same step: the first one counts
     const d = this.dash
     if (this.opts.god) {
       if (how === 'caught') this.chase.gap = GAP_START

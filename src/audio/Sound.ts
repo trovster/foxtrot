@@ -65,6 +65,7 @@ export class Sound {
 
   /** One note: frequency (Hz), start delay and length (s), waveform, volume, optional slide to another frequency. */
   private tone(freq: number, at: number, len: number, type: OscillatorType = 'triangle', vol = 0.12, to?: number, attack = 0.005) {
+    if (this.ctx.state !== 'running') return // suspended time stands still: nodes would never reach their stop
     const t = this.ctx.currentTime + at
     const o = this.ctx.createOscillator()
     const gain = this.ctx.createGain()
@@ -81,6 +82,7 @@ export class Sound {
 
   /** A burst of filtered noise: filter type, start/end cutoff (Hz), Q, delay and length (s), volume. */
   private burst(type: BiquadFilterType, from: number, to: number, q: number, at: number, len: number, vol: number, pink = false) {
+    if (this.ctx.state !== 'running') return
     const t = this.ctx.currentTime + at
     const src = this.ctx.createBufferSource()
     src.buffer = pink ? this.pink : this.noise
@@ -221,6 +223,11 @@ export class Sound {
   /** Mute or unmute everything, ramping the master gain so it doesn't click. */
   setMuted(muted: boolean) {
     this.master.gain.setTargetAtTime(muted ? 0 : 0.8, this.ctx.currentTime, 0.02)
+  }
+
+  /** Another gesture: iOS may only let a context run after a tap has ended. */
+  resume() {
+    if (this.ctx.state === 'suspended') void this.ctx.resume()
   }
 
   /** Suspend or resume the audio context when the game is paused or the tab is hidden. */

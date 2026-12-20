@@ -27,14 +27,17 @@ export async function load(layers: string[], progress: (p: number) => void) {
 }
 
 const loading = new Set<string>()
+const failed = new Set<string>()
 /** A loaded layer's texture; otherwise starts loading it and returns undefined. */
 export function layer(name: string): Texture | undefined {
   const url = LAYERS[name]
   if (!url) return
   if (Assets.cache.has(url)) return Assets.get<Texture>(url)
-  if (!loading.has(url)) {
+  if (!loading.has(url) && !failed.has(url)) {
     loading.add(url)
-    void Assets.load(url).finally(() => loading.delete(url))
+    Assets.load(url)
+      .catch(() => failed.add(url)) // offline before it was cached: keep the fallback
+      .finally(() => loading.delete(url))
   }
 }
 

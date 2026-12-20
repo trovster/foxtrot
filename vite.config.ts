@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { readdirSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { defineConfig, loadEnv } from 'vite'
 
 /** Emits sw.js: precaches every built and public file so the game runs offline once it has loaded online. */
@@ -12,7 +12,10 @@ const offline = {
         e.name.startsWith('.') ? [] : e.isDirectory() ? pub(`${dir}${e.name}/`) : [`${dir}${e.name}`],
       )
     const files = ['./', ...Object.keys(bundle), ...pub('').filter((f) => !f.startsWith('assets/startup/'))].sort() // launch images are only read by iOS at install
-    const version = createHash('sha1').update(JSON.stringify(files)).digest('hex').slice(0, 10)
+    // built files carry content hashes in their names; public files don't, so hash their contents into the version
+    const hash = createHash('sha1').update(JSON.stringify(files))
+    for (const f of files) if (!(f in bundle) && f !== './') hash.update(readFileSync(`public/${f}`))
+    const version = hash.digest('hex').slice(0, 10)
     this.emitFile({
       type: 'asset',
       fileName: 'sw.js',

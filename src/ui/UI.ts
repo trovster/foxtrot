@@ -16,6 +16,21 @@ const ICONS = {
   pause: svg('<path d="M7 5h3v14H7zM14 5h3v14h-3z" fill="currentColor"/>'),
   back: svg(LINES('M15 5l-7 7 7 7')),
 }
+/** Storage can be blocked (private modes, sandboxed frames): the game still runs, it just forgets. */
+const load = (key: string) => {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+const save = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // not saved
+  }
+}
 const metres = (n: number) => `${Math.floor(n).toLocaleString('en-GB')} m`
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = '', parent?: HTMLElement) {
@@ -37,8 +52,8 @@ function btn(html: string, cls: string, fn: () => void, parent: HTMLElement, lab
 /** Title, HUD, pause, game over, Meet Dash and the rotate prompt: plain DOM over the canvas. */
 export class UI {
   private root = el('div', 'ui', '', document.body)
-  private best = Number(localStorage.getItem(BEST_KEY)) || 0
-  private muted = localStorage.getItem(MUTE_KEY) === '1'
+  private best = Number(load(BEST_KEY)) || 0
+  private muted = load(MUTE_KEY) === '1'
   private screens: Record<'title' | 'hud' | 'pause' | 'over' | 'meet', HTMLElement>
   private dist: HTMLElement
   private bestHud: HTMLElement
@@ -111,7 +126,7 @@ export class UI {
     }
     stage.controls.onMute = () => this.toggleSound()
     stage.onEvent = (e) => this.event(e)
-    stage.onFrame = () => this.frame()
+    stage.onFrame = (dt) => this.frame(dt)
     stage.onFootfall = () => {
       if (stage.mode === 'play') this.sound()?.patter(stage.run.dash.lane === 'tunnel')
     }
@@ -125,8 +140,10 @@ export class UI {
       this.sound()?.setPaused(document.hidden)
     })
     matchMedia('(orientation: portrait)').addEventListener('change', (m) => m.matches && away())
-    // Enter or Space starts a run from the title and game over screens
+    // Enter or Space starts a run from the title and game over screens (a focused button keeps its own key; a held key
+    // auto-repeating as the game over panel appears doesn't skip it)
     addEventListener('keydown', (e) => {
+      if (e.repeat || e.target instanceof HTMLButtonElement) return
       if ((e.code === 'Enter' || e.code === 'Space') && (stage.mode === 'title' || stage.mode === 'over') && !this.screens.meet.classList.contains('on')) {
         e.preventDefault()
         if (stage.mode === 'title' || this.screens.over.classList.contains('on')) this.play()
@@ -150,6 +167,7 @@ export class UI {
   }
 
   private pauseNow() {
+    if (this.stage.mode !== 'play') return // e.g. the moment between a fall and the game over panel
     this.stage.pause(true)
     this.show('pause')
   }
@@ -167,7 +185,7 @@ export class UI {
 
   private toggleSound() {
     this.muted = !this.muted
-    localStorage.setItem(MUTE_KEY, this.muted ? '1' : '0')
+    save(MUTE_KEY, this.muted ? '1' : '0')
     this.sound()?.setMuted(this.muted)
     this.paintSound()
   }
@@ -212,7 +230,7 @@ export class UI {
     const fresh = score > this.best
     if (fresh) {
       this.best = score
-      localStorage.setItem(BEST_KEY, String(score))
+      save(BEST_KEY, String(score))
     }
     this.result.innerHTML =
       `<h2>${r.over === 'caught' ? 'Caught!' : 'Swept away!'}</h2>` +
@@ -224,11 +242,11 @@ export class UI {
     this.overTimer = window.setTimeout(() => this.show('over'), 1300)
   }
 
-  private frame() {
+  private frame(dt: number) {
     const st = this.stage
     const r = st.run
     if (st.mode !== 'play' && st.mode !== 'paused') {
-      if (st.mode === 'title') this.ambient(0)
+      if (st.mode === 'title') this.ambient(dt, 0)
       return
     }
     this.dist.textContent = metres(r.score)
@@ -251,17 +269,17 @@ export class UI {
     set('feather', d.feather || d.featherJump ? 1 : 0)
     set('dandelion', r.slowmo / SLOWMO_TIME)
     if (this.sound()) this.sound()!.rate = r.slowmo > 0 ? 0.8 : 1
-    this.ambient(r.gust > 0 ? 1 : 0)
+    this.ambient(dt, r.gust > 0 ? 1 : 0)
   }
 
   /** Feed the weather and the time of day to the sound beds. */
-  private ambient(gust: number) {
+  private ambient(dt: number, gust: number) {
     const s = this.sound()
     if (!s) return
     const r = this.stage.run
     const w = this.stage.atmos.weather
     const sky = r.world.sky(r.dash.x)
     const dawn = (sky.a === 'dawn' ? 1 - sky.t : 0) + (sky.b === 'dawn' ? sky.t : 0)
-    s.update(1 / 60, { wind: w.wind, rain: w.rain, dark: r.world.darkness(r.dash.x), dawn, gust })
+    s.update(dt, { wind: w.wind, rain: w.rain, dark: r.world.darkness(r.dash.x), dawn, gust })
   }
 }

@@ -25,7 +25,7 @@ export class Stage {
   /** Run options from the URL (?seed, ?at, ?biome, ?god…). */
   opts: RunOptions = {}
   onEvent?: (e: RunEvent) => void
-  onFrame?: () => void
+  onFrame?: (dt: number) => void
   onFootfall?: () => void
   /** Where the title's logo sits on the page (CSS pixels), while the title is up. */
   logoRect?: () => DOMRect | null
@@ -156,6 +156,6 @@ export class Stage {
     if (Math.floor(this.actors.stride) !== before && r.dash.grounded && !r.over) this.onFootfall?.()
     this.atmos.update(r, scaled)
     this.title_(dt)
-    this.onFrame?.()
+    this.onFrame?.(dt)
   }
 }
