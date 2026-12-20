@@ -262,19 +262,18 @@ h1.logo {
   display: inline-block;
   flex: none;
 }
-/* apples in hand: one greys out and shrinks with each knock */
+/* apples in hand: one fades and shrinks with each knock. No CSS filters here: Safari leaves a filtered layer's old
+   picture behind when the row shifts as the distance gains a digit. */
 .ui .lives {
   display: flex;
   gap: 3px;
-  filter: drop-shadow(0 2px 3px rgba(10, 30, 30, 0.45));
 }
 .ui .lives .ico {
-  transition: opacity 0.3s, scale 0.3s, filter 0.3s;
+  transition: opacity 0.3s, scale 0.3s;
 }
 .ui .lives .ico.gone {
-  opacity: 0.4;
+  opacity: 0.3;
   scale: 0.75;
-  filter: grayscale(1) brightness(1.5);
 }
 
 /* Panels: pause and game over. */
@@ -385,7 +384,8 @@ h1.logo {
   align-items: center;
   justify-content: center;
   gap: 12px;
-  padding: var(--top) var(--right) var(--bottom) var(--left);
+  /* clear of the Back button's row */
+  padding: calc(var(--top) + 62px) var(--right) var(--bottom) var(--left);
   box-sizing: border-box;
   background: rgba(23, 57, 58, 0.88);
   pointer-events: auto;
@@ -396,8 +396,8 @@ h1.logo {
   overflow-y: auto;
   touch-action: pan-y;
 }
-.ui .sheet h2 {
-  margin: 0 0 10px;
+.ui .how h2 {
+  margin: 0;
   text-align: center;
   font-size: clamp(24px, 5vh, 34px);
 }
@@ -454,8 +454,23 @@ h1.logo {
   font-weight: 800;
 }
 @media (max-height: 500px) {
-  .ui .sheet h2 {
-    margin-bottom: 2px;
+  /* the title moves up beside the Back button; the rules scroll under it, fading out where there's more */
+  .ui .how {
+    padding-top: calc(var(--top) + 58px);
+    padding-bottom: 0;
+  }
+  .ui .sheet {
+    padding-bottom: 28px;
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+  }
+  .ui .how h2 {
+    position: absolute;
+    top: var(--top);
+    left: 0;
+    right: 0;
+    margin: 0;
+    line-height: 50px;
+    pointer-events: none;
   }
   .ui .cols {
     gap: 0 24px;
