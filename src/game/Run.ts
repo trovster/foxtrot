@@ -47,6 +47,10 @@ export const BERRY_TIME = 4
 export const SLOWMO = 0.6
 export const SLOWMO_TIME = 1.8
 export const GUST = 0.15
+/** Up the exit shaft and out of the hole the scroll slows to this, from EXIT_LEAD seconds before the exit, so the
+ *  surface doesn't rush past while he climbs. */
+export const EMERGE_SLOW = 0.4
+const EXIT_LEAD = 0.3
 /** Dash pounces into a burrow on his own from this far (m) before its mouth, or just past it, coming down from a hop. */
 export const DIVE_REACH = 0.6
 /** He pounces from any jump, but sails over from high in a feather leap. */
@@ -123,6 +127,7 @@ export class Run {
     if (this.inMud && d.invincible <= 0) m *= MUD
     if (d.boost > 0) m *= BOOST
     if (this.gust > 0) m *= 1 + GUST * this.gustDir
+    if (d.emerge > 0 || (d.lane === 'tunnel' && this.tunnel && this.tunnel.x1 - d.x < this.base * EXIT_LEAD)) m *= EMERGE_SLOW
     this.mult += (m - this.mult) * (1 - Math.exp(-dt / (m < this.mult ? 0.1 : 0.35)))
     this.speed = this.base * this.mult * (d.grounded ? 1 : d.airBoost)
     d.x += this.speed * dt

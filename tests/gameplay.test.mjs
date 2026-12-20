@@ -158,9 +158,14 @@ test('Dash dives into a burrow on his own, loses the dog and comes out at the ex
   assert.equal(r.dash.lane, 'tunnel')
   assert.equal(r.chase.state, 'stopped')
   assert.equal(r.chase.how, 'burrow')
-  while (r.dash.x < burrow.to + 1 && !r.over) r.step(NO_INPUT)
+  let slowest = Infinity
+  while (r.dash.x < burrow.to + 1 && !r.over) {
+    r.step(NO_INPUT)
+    slowest = Math.min(slowest, r.speed)
+  }
   assert.equal(r.dash.lane, 'surface')
   assert(r.events.some((e) => e.type === 'emerge'))
+  assert(slowest < 9 * 0.6, `the scroll slows coming up (slowest ${slowest.toFixed(1)} m/s)`)
 })
 
 test('the dog closes in on a stumble, falls back on clean running, and catches at zero', () => {
