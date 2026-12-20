@@ -4,11 +4,12 @@
 
 Generated sheets are only roughly gridded, so items are found as blobs in the alpha channel (on a coarse grid,
 joined across small gaps), then read in rows, left to right, and named from SHEETS. Animation frames are padded to
-one size with the feet on the bottom edge, so they play without jitter.
+one size with the feet on the bottom edge, so they play without jitter. A stream keeps only its water bowl and its
+banks' grass or snow, so it sits in the ground's own soil.
 """
 import json
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW, OUT = ROOT / 'art/raw', ROOT / 'src/art/sprites'
@@ -71,6 +72,72 @@ def blobs(im, count, rows):
     return cells
 
 
+RIM = (96, 40, 26)  # a stream's bowl: dark soil, cut into the ground strip's
+
+
+def cut_stream(c):
+    """Keep a stream's water (and the rocks in it) in a rounded bowl with a dark rim, and the grass or snow on its banks;
+    drop the banks' soil, so the ground's own soil shows either side and the stream sits cut into it."""
+    w, h = c.size
+    px = c.load()
+    bowl = Image.new('L', (w, h))
+    bp = bowl.load()
+    def wet(p):  # water, or ice (greener than snow's blue shadows)
+        return p[3] > 128 and p[2] > p[0] + 25 and p[1] > p[0] + 18
+
+    for y in range(h):
+        # each row from its first run of water to its last (a stray pixel is not a run): the rocks standing in the
+        # water, and the water's own edge
+        runs, x = [], 0
+        while x < w:
+            if not wet(px[x, y]):
+                x += 1
+                continue
+            s0 = x
+            while x < w and wet(px[x, y]):
+                x += 1
+            if x - s0 >= 4:
+                runs.append((s0, x))
+        if runs and runs[-1][1] - runs[0][0] > w // 20:
+            for x in range(runs[0][0], runs[-1][1]):
+                bp[x, y] = 255
+    # its sides from the lower half, where nothing but the stream is blue; the rows above are kept within them
+    x0, _, x1, _ = bowl.crop((0, h // 2, w, h)).getbbox()
+    side = Image.new('L', (w, h))
+    side.paste(255, (x0, 0, x1, h))
+    bowl = ImageChops.multiply(bowl, side).filter(ImageFilter.MaxFilter(7))
+    x0, y0, x1, y1 = bowl.getbbox()
+    rounded = Image.new('L', (w, h))  # the painting cut the bottom flat: round it off
+    ImageDraw.Draw(rounded).ellipse((x0 - 2, y0 - (y1 - y0) * 1.4, x1 + 2, y1 - 3), fill=255)
+    bowl = ImageChops.multiply(bowl, rounded).filter(ImageFilter.GaussianBlur(1))
+    banks = Image.new('L', (w, h))  # grass or snow along the top
+    gp = banks.load()
+    for y in range(int(h * 0.6)):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            if a > 40 and ((g > r + 12 and g > b + 12) or min(r, g, b) > 195):
+                gp[x, y] = 255
+    banks = banks.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.MinFilter(5)).filter(ImageFilter.GaussianBlur(0.8))
+    # only the bank's lip: fade out sideways, into the ground's own grass line
+    fade = Image.new('L', (w, h))
+    fp = fade.load()
+    for x in range(w):
+        d = max(x0 - x, x - x1, 0)
+        v = round(255 * max(0, min(1, (44 - d) / 26)))
+        for y in range(h):
+            fp[x, y] = v
+    banks = ImageChops.multiply(banks, fade)
+    keep = ImageChops.lighter(bowl, banks)
+    top = c.copy()
+    top.putalpha(ImageChops.multiply(c.getchannel('A'), keep))
+    pad = 6
+    out = Image.new('RGBA', (w + pad * 2, h + pad))
+    rim = bowl.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(1.5))
+    out.paste(RIM + (255,), (pad, 0), rim)
+    out.alpha_composite(top, (pad, 0))
+    return out.crop(out.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox())
+
+
 def pack(frames, width=2048, pad=4):
     """Shelf-pack (name, image) pairs; returns the atlas and the positions."""
     x = y = shelf = 0
@@ -121,6 +188,7 @@ def sheet(name):
     im = Image.open(RAW / f'{name}.png').convert('RGBA')
     crops = [im.crop(b) for b in blobs(im, len(names), rows)]
     crops = [c.crop(c.getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox()) for c in crops]
+    crops = [cut_stream(c) if n == 'stream' else c for n, c in zip(names, crops)]
     scale = min(1, maxw / max(c.width for c in crops))
     crops = [c.resize((max(1, round(c.width * scale)), max(1, round(c.height * scale))), Image.Resampling.LANCZOS) for c in crops]
     if anim or name.startswith(('dog', 'dash')):
