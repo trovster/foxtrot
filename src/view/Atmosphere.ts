@@ -66,7 +66,7 @@ class Field {
     const shown = Math.floor(this.drops.length * this.amount)
     this.drops.forEach((d, i) => {
       this.move(d, dt, t)
-      if (d.p.x < -60 || d.p.x > view.W + 200 || d.p.y > H + 40 || d.p.y < -200) this.spawn(d, false)
+      if (d.p.x < -60 || d.p.x > view.W + 200 || d.p.y > SURFACE + 24 || d.p.y < -200) this.spawn(d, false) // weather stays above ground
       d.p.alpha = i < shown ? 1 : 0
     })
   }
@@ -135,7 +135,7 @@ export class Atmosphere {
     })
     const anywhere = (d: Drop, fresh: boolean, top = -40) => {
       d.p.x = fresh ? Math.random() * (view.W + 200) : view.W + Math.random() * 200
-      d.p.y = fresh ? Math.random() * H : top + Math.random() * (fresh ? H : 0)
+      d.p.y = fresh ? Math.random() * SURFACE : top
       if (!fresh && Math.random() < 0.6) {
         d.p.x = Math.random() * (view.W + 200)
         d.p.y = top
