@@ -1,20 +1,15 @@
 import type { Input } from './Dash'
 
 const JUMP = new Set(['Space', 'ArrowUp', 'KeyW'])
-const DIVE = new Set(['ArrowDown', 'KeyS'])
-/** A swipe down this far (px) within SWIPE_MS of the press is a dive. */
-const SWIPE_PX = 30
-const SWIPE_MS = 200
 
 /**
- * Pointer and keyboard → jump, hold and dive. `press` and `dive` are edges: they stay set until a game step consumes them
- * (`consume()`), so a tap between two 120 Hz steps is never lost.
+ * Pointer and keyboard → jump and hold. `press` is an edge: it stays set until a game step consumes it (`consume()`), so
+ * a tap between two 120 Hz steps is never lost. Burrows need no control: Dash dives into them on his own.
  */
 export class Controls implements Input {
   press = false
-  dive = false
   private keys = new Set<string>()
-  private pointers = new Map<number, { y: number; t: number }>()
+  private pointers = new Set<number>()
   /** Pause (P, Escape) and mute (M) keys. */
   onPause?: () => void
   onMute?: () => void
@@ -29,15 +24,8 @@ export class Controls implements Input {
     target.addEventListener('pointerdown', (e) => {
       if (!this.enabled) return
       target.setPointerCapture?.(e.pointerId)
-      this.pointers.set(e.pointerId, { y: e.clientY, t: e.timeStamp })
+      this.pointers.add(e.pointerId)
       this.press = true
-    })
-    target.addEventListener('pointermove', (e) => {
-      const p = this.pointers.get(e.pointerId)
-      if (!p || e.timeStamp - p.t > SWIPE_MS || e.clientY - p.y < SWIPE_PX) return
-      // a swipe is a dive, not a hold: let go so the hop it began with stays small
-      this.pointers.delete(e.pointerId)
-      this.dive = true
     })
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
       target.addEventListener(type, (e) => this.pointers.delete((e as PointerEvent).pointerId))
@@ -50,10 +38,6 @@ export class Controls implements Input {
         e.preventDefault()
         if (!e.repeat) this.press = true
         this.keys.add(e.code)
-      } else if (DIVE.has(e.code)) {
-        e.preventDefault()
-        // the dive pounces: a small hop first, as a swipe does
-        if (!e.repeat) this.press = this.dive = true
       }
     })
     addEventListener('keyup', (e) => {
@@ -64,9 +48,9 @@ export class Controls implements Input {
     document.addEventListener('visibilitychange', () => this.clear())
   }
 
-  /** A game step has seen the edges. */
+  /** A game step has seen the press. */
   consume() {
-    this.press = this.dive = false
+    this.press = false
   }
 
   clear() {

@@ -21,8 +21,8 @@ function clone(o) {
   return c
 }
 
-/** Bot choices at a moment on the ground: wait 50 ms, jump holding for a while, or hop and dive. */
-const CHOICES = [{ wait: 6 }, ...[0.08, 0.12, 0.16, 0.22, 0.3, 0.5].map((hold) => ({ hold })), { dive: true }]
+/** Bot choices at a moment on the ground: wait 50 ms, or jump holding for a while. */
+const CHOICES = [{ wait: 6 }, ...[0.08, 0.12, 0.16, 0.22, 0.3, 0.5].map((hold) => ({ hold }))]
 
 /** Play one choice: step until Dash is on the ground again (or the run ends). */
 function play(r, c) {
@@ -31,7 +31,7 @@ function play(r, c) {
   else {
     const hold = Math.round((c.hold ?? 0.08) / STEP)
     for (let i = 0; !r.over && i < 600; i++) {
-      r.step({ press: i === 0, held: i < hold, dive: !!c.dive && i === 3 })
+      r.step({ press: i === 0, held: i < hold })
       if (i > 3 && r.dash.grounded) break
     }
   }
@@ -77,7 +77,7 @@ function jump(holdSteps) {
   const floor = () => 0
   let t = 0, apexT = 0
   for (let i = 0; i < 400; i++) {
-    const ev = d.move(STEP, { press: i === 0, held: i < holdSteps, dive: false }, floor)
+    const ev = d.move(STEP, { press: i === 0, held: i < holdSteps }, floor)
     t += STEP
     if (d.vy > 0) apexT = t
     if (ev === 'land') return { apex: d.apex, up: apexT, down: t - apexT }
@@ -96,7 +96,7 @@ test('coyote time allows a jump just after running off an edge, but not long aft
   for (const [late, jumps] of [[4, true], [Math.ceil(COYOTE / STEP) + 4, false]]) {
     const d = new Dash()
     let jumped = false
-    for (let i = 0; i < 30; i++) jumped ||= d.move(STEP, { press: i === late, held: true, dive: false }, () => null) === 'jump'
+    for (let i = 0; i < 30; i++) jumped ||= d.move(STEP, { press: i === late, held: true }, () => null) === 'jump'
     assert.equal(jumped, jumps, `press ${late} steps after the edge`)
   }
 })
@@ -107,7 +107,7 @@ test('a press just before landing jumps on landing', () => {
   d.y = 0.3
   d.vy = -2
   let jumps = 0
-  for (let i = 0; i < 60; i++) if (d.move(STEP, { press: i === 2, held: false, dive: false }, () => 0) === 'jump') jumps++
+  for (let i = 0; i < 60; i++) if (d.move(STEP, { press: i === 2, held: false }, () => 0) === 'jump') jumps++
   assert.equal(jumps, 1)
 })
 
@@ -117,7 +117,7 @@ test('a full jump covers about 6 m at the start and about 12 m at top speed', ()
     for (let i = 0; i < 12; i++) r.step(NO_INPUT)
     const x0 = r.dash.x
     let i = 0
-    do r.step({ press: i === 0, held: true, dive: false })
+    do r.step({ press: i === 0, held: true })
     while (++i < 400 && !r.dash.grounded)
     assert(r.dash.x - x0 > lo && r.dash.x - x0 < hi, `${speed} m/s: ${r.dash.x - x0} m`)
   }
@@ -149,13 +149,12 @@ test('a farm gate starts a chase and a stone wall ends it', () => {
   assert.equal(r.chase.how, 'wall')
 })
 
-test('diving into a burrow loses the dog and comes out at the exit', () => {
+test('Dash dives into a burrow on his own, loses the dog and comes out at the exit', () => {
   const script = [PATTERNS.find((p) => p.name === 'escape burrow')]
   const r = new Run({ seed: 3, script, speed: 9 })
   r.chase.start()
   const burrow = r.course.hazards.find((h) => h.kind === 'burrow')
-  while (r.dash.x < burrow.x + 0.2) r.step(NO_INPUT)
-  r.step({ press: false, held: false, dive: true })
+  while (r.dash.lane === 'surface' && r.dash.x < burrow.x + burrow.w) r.step(NO_INPUT)
   assert.equal(r.dash.lane, 'tunnel')
   assert.equal(r.chase.state, 'stopped')
   assert.equal(r.chase.how, 'burrow')

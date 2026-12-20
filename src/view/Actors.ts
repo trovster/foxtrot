@@ -200,6 +200,8 @@ export class Actors {
   private diveT = 9
   private exitT = 9
   private holeX = 0
+  /** How high (m) Dash was when he pounced. */
+  private diveFrom = 0
   private trail = 0
   /** Hazards shaken by a knock: id -> seconds since. */
   private wobble = new Map<number, number>()
@@ -286,6 +288,7 @@ export class Actors {
       case 'dive': {
         const b = run.course.hazards.find((h) => h.id === e.id)
         this.holeX = b ? b.x + b.w / 2 : d.x
+        this.diveFrom = e.value ?? 0
         this.diveT = 0
         this.puff('pickups/dust', view.dashX, SURFACE, 0.45, 0x8a5a36)
         break
@@ -454,7 +457,8 @@ export class Actors {
         const k = this.diveT / DIVE_SINK
         extra(k < 0.5 ? 'dive' : 'dive-deep', 0.06)
         x += hole * ease(Math.min(1, k * 1.5))
-        y = SURFACE - Math.sin(Math.min(1, k * 1.5) * Math.PI) * 34 + clamp((k - 0.45) / 0.55) * 170
+        // from the height he was at, down onto the hole
+        y = SURFACE - this.diveFrom * PX * (1 - ease(Math.min(1, k * 2))) - Math.sin(Math.min(1, k * 1.5) * Math.PI) * 34 + clamp((k - 0.45) / 0.55) * 170
         clip = 'above'
       } else {
         const k = (this.diveT - DIVE_SINK) / (DIVE_END - DIVE_SINK)

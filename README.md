@@ -6,7 +6,7 @@
 
 Foxtrot is a relaxed, endless side-scrolling runner. Dash, a cheeky orange fox, runs through a painted English countryside of meadow, farmland, woodland edge and riverside. The seasons turn from spring to winter, and dawn turns to night, as the distance grows. It is built with PixiJS. Run `npm ci` and `npm run dev` with Node 24 (`.nvmrc`). `npm test` checks the gameplay, including that every hazard pattern can be cleared. `npm run build` runs TypeScript and produces `dist/`.
 
-**Controls.** Tap, click or press Space, Up or W to jump; hold for a higher leap. Swipe down, or press Down or S, at a burrow hole to dive into the tunnel below. P or Escape pauses and M mutes. The game is landscape only.
+**Controls.** Tap, click or press Space, Up or W to jump; hold for a higher leap. At a burrow hole Dash dives into the tunnel below on his own. P or Escape pauses and M mutes. The game is landscape only.
 
 **Hazards.** Jump the fences, walls, brambles, hay bales and sheep; a clip makes Dash stumble. Mud slows him down, and puddles and ice make him slide. Falling into a stream ends the run.
 

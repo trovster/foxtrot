@@ -47,10 +47,10 @@ export const BERRY_TIME = 4
 export const SLOWMO = 0.6
 export const SLOWMO_TIME = 1.8
 export const GUST = 0.15
-/** How far either side of a burrow's mouth a dive still finds it (a swipe lands 50-100 ms after the touch that began it). */
-export const DIVE_REACH = 1.2
-/** A dive pounces from the hop a swipe starts with, but not from high in a full leap. */
-const DIVE_HEIGHT = 1.4
+/** Dash pounces into a burrow on his own from this far (m) before its mouth, or just past it, coming down from a hop. */
+export const DIVE_REACH = 0.6
+/** He pounces from any jump, but sails over from high in a feather leap. */
+const DIVE_HEIGHT = 2
 const EDGE = 0.15
 
 /** One run: the fox, the course, the dog, the score. Pure and deterministic, stepped at a fixed 120 Hz. */
@@ -131,7 +131,7 @@ export class Run {
 
     const moved = d.move(dt, input, (x, y) => this.floor(x, y))
     if (moved) this.emit({ type: moved, x: d.x })
-    if (input.dive) this.tryDive()
+    this.burrow()
     if (d.lane === 'tunnel' && this.tunnel && d.x >= this.tunnel.x1) {
       d.lane = 'surface'
       d.y = d.vy = 0
@@ -244,18 +244,20 @@ export class Run {
     this.emit({ type: 'pickup', kind: i.kind, id: i.id, x: i.x })
   }
 
-  private tryDive() {
+  /** Into a burrow, whenever Dash reaches one. */
+  private burrow() {
     const d = this.dash
     if (d.lane !== 'surface' || d.dive > 0 || d.y > DIVE_HEIGHT) return
     const b = this.course.hazards.find((h) => h.kind === 'burrow' && h.to && Math.abs(h.x + h.w / 2 - d.x) < DIVE_REACH)
     if (!b) return
     this.tunnel = this.course.tunnels.find((t) => t.x1 === b.to) ?? { x0: b.x, x1: b.to }
+    const from = d.y
     d.lane = 'tunnel'
     d.y = d.vy = 0
     d.grounded = true
     d.dive = 0.35
     b.done = true
-    this.emit({ type: 'dive', id: b.id, x: b.x })
+    this.emit({ type: 'dive', id: b.id, x: b.x, value: from })
     if (this.chase.stop(b.x, 'burrow')) this.emit({ type: 'escape', kind: 'burrow', x: b.x })
   }
 

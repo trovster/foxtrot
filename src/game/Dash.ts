@@ -31,11 +31,9 @@ export interface Input {
   press: boolean
   /** Still holding. */
   held: boolean
-  /** Swipe down or the Down key this step. */
-  dive: boolean
 }
 
-export const NO_INPUT: Input = { press: false, held: false, dive: false }
+export const NO_INPUT: Input = { press: false, held: false }
 
 export class Dash {
   x = 0
