@@ -109,6 +109,8 @@ export class Atmosphere {
   private snow: Field
   private petals: Field
   private flies: Field
+  /** Wind gusts: long faint streaks. */
+  private streaks: Field
   /** 0..1 of the current weather, for sound beds. */
   weather: Record<Weather, number> = { clear: 1, rain: 0, wind: 0, fog: 0, snow: 0 }
 
@@ -158,6 +160,17 @@ export class Atmosphere {
       d.p.x += (-this.speed * PX * (0.15 + d.seed * 0.35) - this.wind * 120 + Math.sin(t * 1.3 + d.seed * 9) * 30) * dt
       d.p.y += d.vy * dt
     })
+    this.streaks = new Field(streak, 28, (d, fresh) => {
+      d.p.x = fresh ? Math.random() * view.W : this.wind < 0 ? -40 : view.W + 40
+      d.p.y = 120 + Math.random() * (SURFACE - 80)
+      d.vx = (900 + d.seed * 600) * (this.wind < 0 ? 1 : -1)
+      d.p.rotation = Math.PI / 2
+      d.p.scaleX = 0.6
+      d.p.scaleY = 2 + d.seed * 3
+    }, (d, dt) => {
+      d.p.x += (d.vx - this.speed * PX * 0.6) * dt
+      if (d.p.x < -300 || d.p.x > view.W + 300) d.p.x = -1000 // respawn
+    })
     this.petals = new Field(petal, 36, (d, fresh) => {
       anywhere(d, fresh)
       d.vy = 40 + d.seed * 50
@@ -180,7 +193,7 @@ export class Atmosphere {
       d.p.scaleX = d.p.scaleY = 0.4 + Math.max(0, Math.sin(t * 3 + d.seed * 40)) * 0.6
     }, 'add')
 
-    this.over.addChild(this.bank, this.night, this.flies.pc, this.petals.pc, this.snow.pc, this.rain.pc)
+    this.over.addChild(this.bank, this.night, this.flies.pc, this.streaks.pc, this.petals.pc, this.snow.pc, this.rain.pc)
   }
 
   /** Petals in spring, leaves in autumn. */
@@ -203,6 +216,7 @@ export class Atmosphere {
     this.rain.update(dt, this.t, now === 'rain' ? 1 : 0)
     this.snow.update(dt, this.t, now === 'snow' ? 1 : 0)
     this.petals.update(dt, this.t, blowing ? (now === 'wind' ? 1 : 0.35) : 0)
+    this.streaks.update(dt, this.t, run.gust > 0 ? 0.8 : 0)
     this.flies.update(dt, this.t, dark > 0.6 && season !== 'winter' && now !== 'rain' ? 1 : 0)
 
     // fog: a haze over the far fields and a bank that swallows the right third of the lane

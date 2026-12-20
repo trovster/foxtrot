@@ -44,15 +44,15 @@ function hazard(h: Hazard, winter: boolean): Container {
     const t = prop(name, winter)
     c.addChild(sprite(t, w / 2, y, (w + extra * PX) / t.width, height / t.height))
   }
-  /** A solid prop: as tall as its top, and squeezed towards its hitbox (never thinner than 60% of its own shape). */
-  const solid = (name: string) => {
+  /** A solid prop as tall as its top; a long one (a wall) is squeezed towards its hitbox, to no less than 60% of its shape. */
+  const solid = (name: string, squeeze = true) => {
     const t = prop(name, winter)
     const ky = (h.h * PX * 1.15) / t.height
-    c.addChild(sprite(t, w / 2, 8, Math.max((w + 0.35 * PX) / t.width, ky * 0.6), ky))
+    c.addChild(sprite(t, w / 2, 8, squeeze ? Math.max((w + 0.35 * PX) / t.width, ky * 0.6) : ky, ky))
   }
   switch (h.kind) {
     case 'fence':
-      solid(h.id % 2 ? 'fence-a' : 'fence-b')
+      solid(h.id % 2 ? 'fence-a' : 'fence-b', false)
       break
     case 'wall':
       solid('wall')
@@ -212,6 +212,7 @@ export class Actors {
       case 'escape':
         this.glance = 1.1
         this.dogStop = 0
+        this.pop(e.kind === 'burrow' ? 'Gone to ground!' : 'Escaped!', view.dashX, feetY - 150, 0xbff0a0)
         break
       case 'chase':
         this.gateX = e.x ?? d.x
