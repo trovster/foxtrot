@@ -91,13 +91,12 @@ export class Stage {
     return this.hasLogo
   }
 
-  /** The veil fades in on the title and out for a run; the letters follow the page's logo box. */
+  /** The veil fades in on the title and out for a run (or Meet Dash, How to play); the letters follow the page's logo box. */
   private title_(dt: number) {
     if (!this.hasLogo) return
-    const on = this.mode === 'title'
-    this.veil.alpha = Math.max(0, Math.min(1, this.veil.alpha + (on ? dt : -dt) / 0.4))
+    const r = this.mode === 'title' ? this.logoRect?.() : null
+    this.veil.alpha = Math.max(0, Math.min(1, this.veil.alpha + (r ? dt : -dt) / 0.4))
     this.veil.visible = this.veil.alpha > 0
-    const r = on ? this.logoRect?.() : null
     if (!r) return
     const k = view.scale
     this.logo.position.set(r.left / k, r.top / k + this.camY)

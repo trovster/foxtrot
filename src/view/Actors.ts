@@ -455,7 +455,7 @@ export class Actors {
       extra('swept', 0.15)
       y = SURFACE + 34 + Math.sin(t * 4) * 5
       tilt = Math.sin(t * 2) * 0.1
-    } else if (run.over === 'caught') extra('sit', 0.2)
+    } else if (run.over) extra('sit', 0.2) // caught, or out of apples
     else if (this.diveT < DIVE_END && (this.diveT < DIVE_SINK || d.grounded)) {
       // pounce onto the hole and sink into it, then drop from the tunnel roof
       const hole = sx(this.holeX, cam) - view.dashX

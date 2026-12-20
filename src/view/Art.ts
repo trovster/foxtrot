@@ -11,6 +11,17 @@ export const LAYERS: Record<string, string> = Object.fromEntries(Object.entries(
 
 /** 'props/fence-a' → texture. */
 export const frames: Record<string, Texture> = {}
+/** A sprite sheet frame as inline CSS `h` px tall, for the DOM (the HUD's apples, the how-to-play icons). */
+export function css(name: string, h: number) {
+  for (const [p, data] of Object.entries(sheetData)) {
+    const f = data.frames[name]?.frame
+    if (!f) continue
+    const k = h / f.h
+    const { w: sw, h: sh } = data.meta.size!
+    return `width:${f.w * k}px;height:${h}px;background:url(${sheetUrls[p.replace(/json$/, 'webp')]}) ${-f.x * k}px ${-f.y * k}px / ${sw * k}px ${sh * k}px no-repeat`
+  }
+  return ''
+}
 /** 'dash/run' → textures. */
 export const anims: Record<string, Texture[]> = {}
 

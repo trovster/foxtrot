@@ -1,5 +1,6 @@
 import type { Sound } from '../audio/Sound'
-import { BERRY_TIME, BOOST_TIME, SLOWMO_TIME, type RunEvent } from '../game/Run'
+import { BERRY_TIME, BOOST_TIME, LIVES, SLOWMO_TIME, type Over, type RunEvent } from '../game/Run'
+import { css } from '../view/Art'
 import type { Stage } from '../view/Stage'
 
 const BASE = import.meta.env.BASE_URL
@@ -8,6 +9,8 @@ const MUTE_KEY = 'foxtrot:muted'
 const CARDS = ['dash', 'run', 'leap', 'burrow']
 /** ms the game over panel ignores input for, as it comes up at once: one last mashed jump doesn't press Run again. */
 const ARM = 500
+const ENDS: Record<Over, string> = { caught: 'Caught!', swept: 'Swept away!', hungry: 'Out of apples!' }
+const icon = (style: string) => `<i class="ico" style="${style}"></i>`
 
 const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`
 const SPEAKER = '<path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/>'
@@ -57,8 +60,10 @@ export class UI {
   private root = el('div', 'ui', '', document.body)
   private best = Number(load(BEST_KEY)) || 0
   private muted = load(MUTE_KEY) === '1'
-  private screens: Record<'title' | 'hud' | 'pause' | 'over' | 'meet', HTMLElement>
+  private screens: Record<'title' | 'hud' | 'pause' | 'over' | 'meet' | 'how', HTMLElement>
   private dist: HTMLElement
+  private lives: HTMLElement
+  private shownLives = -1
   private bestHud: HTMLElement
   private combo: HTMLElement
   private powers: Record<'apple' | 'berries' | 'feather' | 'dandelion', HTMLElement>
@@ -81,13 +86,18 @@ export class UI {
     if (stage.hasLiveLogo) logo.classList.add('live')
     const row = el('div', 'row', '', title)
     btn('Run', 'btn big', () => this.play(), row)
-    btn('Meet Dash', 'btn alt', () => this.show('meet'), el('div', 'row', '', title))
+    const more = el('div', 'row', '', title)
+    btn('Meet Dash', 'btn alt', () => this.show('meet'), more)
+    btn('How to play', 'btn alt', () => this.show('how'), more)
     this.sounds.push(btn('', 'btn alt ib corner', () => this.toggleSound(), title, 'Sound'))
     this.bestTitle = el('p', 'best', '', title)
 
     const hud = el('section', 'hud', '', r)
     const score = el('div', 'score', '', hud)
-    this.dist = el('b', '', '0 m', score)
+    const line = el('div', 'line', '', score)
+    this.dist = el('b', '', '0 m', line)
+    this.lives = el('div', 'lives', icon(css('pickups/apple', 30)).repeat(LIVES), line)
+    this.lives.setAttribute('role', 'img')
     this.bestHud = el('small', '', '', score)
     this.combo = el('div', 'combo', '', hud)
     const pw = el('div', 'powers', '', hud)
@@ -116,9 +126,25 @@ export class UI {
     btn(ICONS.back + ' Back', 'btn alt back', () => this.show('title'), meet)
     this.carousel(meet, cards)
 
+    // how to play: a line for each rule, beside its sprite from the game
+    const ico = (name: string, h: number) => icon(css(name, h))
+    const item = (art: string, title: string, text: string) => `<li><span class="art">${art}</span><p><b>${title}</b> ${text}</p></li>`
+    const how = el('section', 'how', `<div class="sheet"><h2>How to play</h2><div class="cols"><ul>${[
+      item(ico('dash/run-00', 34), 'Jump', 'Tap, click or press Space; hold for a higher leap. At a burrow Dash dives in by himself.'),
+      item(`<span class="five">${ico('pickups/apple', 22).repeat(LIVES)}</span>`, 'Five apples', 'Every knock (a fence, wall, bramble, hay bale, sheep or root) costs one. Eat apples to win them back. Run out and the run is over.'),
+      item(ico('props/stream', 24), 'Streams', 'Leap them: fall in and Dash is swept away.'),
+      item(ico('dog-run/run-03', 28), 'The sheepdog', 'Pass a farm and its dog gives chase. Each stumble lets it gain; clean running pulls away. Shake it off over a stream or a stone wall, or down a burrow.'),
+    ].join('')}</ul><ul><li class="head"><h3>Power-ups</h3></li>${[
+      item(ico('pickups/apple', 36), 'Apple', 'A burst of speed that pushes the dog back, and an apple back in hand.'),
+      item(ico('pickups/berries', 36), 'Blackberries', 'Four glowing seconds: brambles and mud can’t slow Dash, and knocks cost no apples.'),
+      item(ico('pickups/feather', 36), 'Feather', 'The next jump is a huge, floaty leap.'),
+      item(ico('pickups/dandelion', 36), 'Dandelion', 'Time slows down for a few seconds.'),
+    ].join('')}</ul></div></div>`, r)
+    btn(ICONS.back + ' Back', 'btn alt back', () => this.show('title'), how)
+
     el('div', 'rotate', `<div class="logo"><img src="${BASE}assets/ui/logo.webp" alt="Foxtrot"></div><p>Turn your device sideways to run.</p>`, r)
 
-    this.screens = { title, hud, pause, over, meet }
+    this.screens = { title, hud, pause, over, meet, how }
     this.show('title')
     this.paintSound()
 
@@ -146,7 +172,9 @@ export class UI {
     // auto-repeating, or one last jump, as the game over panel appears doesn't skip it)
     addEventListener('keydown', (e) => {
       if (e.repeat || e.target instanceof HTMLButtonElement) return
-      if ((e.code === 'Enter' || e.code === 'Space') && (stage.mode === 'title' || stage.mode === 'over') && !this.screens.meet.classList.contains('on')) {
+      const aside = this.screens.meet.classList.contains('on') || this.screens.how.classList.contains('on')
+      if (e.code === 'Escape' && this.screens.how.classList.contains('on')) this.show('title')
+      if ((e.code === 'Enter' || e.code === 'Space') && (stage.mode === 'title' || stage.mode === 'over') && !aside) {
         e.preventDefault()
         if (stage.mode === 'title' || !this.screens.over.inert) this.play()
       }
@@ -243,7 +271,14 @@ export class UI {
 
   private event(e: RunEvent) {
     const s = this.sound()
-    if (!s || this.stage.mode === 'title') return
+    if (this.stage.mode === 'title') return
+    if (e.type === 'caught' || e.type === 'swept' || e.type === 'hungry') {
+      if (e.type === 'swept') s?.splash()
+      if (e.type === 'caught') s?.woof()
+      s?.over()
+      return this.gameOver()
+    }
+    if (!s) return
     switch (e.type) {
       case 'jump': return s.jump()
       case 'land': return s.land()
@@ -256,14 +291,6 @@ export class UI {
       case 'dive': return s.dive()
       case 'chase': return s.woof()
       case 'escape': return s.woof()
-      case 'swept':
-        s.splash()
-        s.over()
-        return this.gameOver()
-      case 'caught':
-        s.woof()
-        s.over()
-        return this.gameOver()
     }
   }
 
@@ -276,7 +303,7 @@ export class UI {
       save(BEST_KEY, String(score))
     }
     this.result.innerHTML =
-      `<h2>${r.over === 'caught' ? 'Caught!' : 'Swept away!'}</h2>` +
+      `<h2>${ENDS[r.over ?? 'caught']}</h2>` +
       `<dl><dt>Distance</dt><dd>${metres(r.distance)}</dd>` +
       `<dt>Bonus</dt><dd>+${metres(r.bonus)}${r.apples ? ` <small>(${r.apples} apple${r.apples === 1 ? '' : 's'})</small>` : ''}</dd>` +
       `<dt>Score</dt><dd><b>${metres(score)}</b></dd>` +
@@ -295,6 +322,11 @@ export class UI {
       return
     }
     this.dist.textContent = metres(r.score)
+    if (r.lives !== this.shownLives) {
+      this.shownLives = r.lives
+      this.lives.querySelectorAll('i').forEach((a, i) => a.classList.toggle('gone', i >= r.lives))
+      this.lives.setAttribute('aria-label', `${r.lives} of ${LIVES} apples`)
+    }
     const m = r.multiplier
     this.combo.textContent = m > 1 ? `×${m}` : ''
     this.combo.classList.toggle('on', m > 1)

@@ -4,12 +4,12 @@ import { BACK, Dash, FRONT, SLIP_TIME, STEP, type Input } from './Dash'
 import type { Pattern } from './Patterns'
 import { World, baseSpeed, rand, type Overrides } from './World'
 
-export type Over = 'caught' | 'swept'
+export type Over = 'caught' | 'swept' | 'hungry'
 
 export interface RunEvent {
   type:
     | 'jump' | 'land' | 'hit' | 'clear' | 'near' | 'pickup' | 'mud' | 'splash' | 'dive' | 'emerge'
-    | 'chase' | 'escape' | 'gust' | 'caught' | 'swept'
+    | 'chase' | 'escape' | 'gust' | 'caught' | 'swept' | 'hungry'
   kind?: string
   x?: number
   id?: number
@@ -56,6 +56,8 @@ export const DIVE_REACH = 0.6
 /** He pounces from any jump, but sails over from high in a feather leap. */
 const DIVE_HEIGHT = 2
 const EDGE = 0.15
+/** Apples in hand at the start: each knock costs one, each apple eaten gives one back, none left ends the run. */
+export const LIVES = 5
 
 /** One run: the fox, the course, the dog, the score. Pure and deterministic, stepped at a fixed 120 Hz. */
 export class Run {
@@ -67,7 +69,10 @@ export class Run {
   t = 0
   bonus = 0
   streak = 0
+  /** Apples eaten (the bonus breakdown). */
   apples = 0
+  /** Apples in hand, out of LIVES. */
+  lives = LIVES
   best = 0
   over: Over | null = null
   events: RunEvent[] = []
@@ -195,7 +200,9 @@ export class Run {
         d.stagger = Math.max(d.stagger, stagger[0])
         d.staggerMult = stagger[1]
         if (h.kind === 'sheep') h.vx = 3 // bolts off ahead
-        this.emit({ type: 'hit', kind: h.kind, id: h.id, x: h.x })
+        if (d.invincible <= 0) this.lives--
+        this.emit({ type: 'hit', kind: h.kind, id: h.id, x: h.x, value: this.lives })
+        if (this.lives <= 0) this.end('hungry')
       } else if (h.kind === 'mud' && inside) {
         this.inMud = true
         if (!h.hit && d.invincible <= 0) {
@@ -245,6 +252,7 @@ export class Run {
       this.chase.push(APPLE_PUSH)
       this.bonus += 10
       this.apples++
+      this.lives = Math.min(LIVES, this.lives + 1)
     } else if (i.kind === 'berries') d.invincible = BERRY_TIME
     else if (i.kind === 'feather') d.feather = true
     else this.slowmo = SLOWMO_TIME
@@ -285,6 +293,7 @@ export class Run {
     const d = this.dash
     if (this.opts.god) {
       if (how === 'caught') this.chase.gap = GAP_START
+      else if (how === 'hungry') this.lives = LIVES
       else {
         const s = this.course.hazards.find((h) => h.kind === 'stream' && d.x > h.x - 1 && d.x < h.x + h.w + 1)
         d.x = (s ? s.x + s.w : d.x) + 0.3

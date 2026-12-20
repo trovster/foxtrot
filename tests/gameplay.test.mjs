@@ -4,7 +4,7 @@ import { createServer } from 'vite'
 
 const server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false }, appType: 'custom', logLevel: 'error' })
 const load = (p) => server.ssrLoadModule(p)
-const { Run } = await load('/src/game/Run.ts')
+const { Run, LIVES } = await load('/src/game/Run.ts')
 const { Dash, STEP, NO_INPUT, COYOTE } = await load('/src/game/Dash.ts')
 const { Chase, GAP_START, GAP_MAX, DOG_PACE } = await load('/src/game/Chase.ts')
 const { Course } = await load('/src/game/Course.ts')
@@ -204,6 +204,22 @@ test('running into a stream, however narrow and fast, sweeps Dash away', () => {
     for (let i = 0; i < 120 * 10 && !r.over; i++) r.step(NO_INPUT)
     assert.equal(r.over, 'swept', `${pattern.name} at ${speed} m/s`)
   }
+})
+
+test('five knocks eat all the apples and end the run; an apple eaten gives one back', () => {
+  const fences = { name: 'fences', biomes: ['meadow'], from: 0, weight: 0, air: '', ground: '....F.....F.....F.....F.....F.....F..' }
+  const r = new Run({ seed: 1, script: [fences], speed: 9 })
+  assert.equal(r.lives, LIVES)
+  while (!r.over && r.lives > 1) r.step(NO_INPUT)
+  assert.equal(r.over, null)
+  r.take({ kind: 'apple', x: r.dash.x })
+  assert.equal(r.lives, 2)
+  for (let i = 0; i < 120 * 30 && !r.over; i++) r.step(NO_INPUT)
+  assert.equal(r.over, 'hungry')
+  assert.equal(r.lives, 0)
+  const full = new Run({ seed: 1, script: [] })
+  full.take({ kind: 'apple', x: 0 })
+  assert.equal(full.lives, LIVES, 'never more than five')
 })
 
 test('distance gives the biome, season and time of day', () => {

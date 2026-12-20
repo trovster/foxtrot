@@ -8,11 +8,13 @@ Foxtrot is a relaxed, endless side-scrolling runner. Dash, a cheeky orange fox, 
 
 **Controls.** Tap, click or press Space, Up or W to jump; hold for a higher leap. At a burrow hole Dash dives into the tunnel below on his own. P or Escape pauses and M mutes. The game is landscape only.
 
-**Hazards.** Jump the fences, walls, brambles, hay bales and sheep; a clip makes Dash stumble. Mud slows him down, and puddles and ice make him slide. Falling into a stream ends the run.
+**Hazards.** Jump the fences, walls, brambles, hay bales, sheep and tunnel roots; a clip makes Dash stumble and costs one of his five apples (shown beside the distance). Run out of apples and the run ends. Mud slows him down, and puddles and ice make him slide. Falling into a stream ends the run.
+
+The title screen's **How to play** explains the apples, the dog and the power-ups.
 
 **Pickups.**
-- Apples give a burst of speed.
-- Blackberries make Dash invincible.
+- Apples give a burst of speed, push the dog back and give back a lost apple (up to five).
+- Blackberries make Dash invincible: brambles and mud don't slow him, and knocks cost no apples.
 - A feather gives one long, floaty leap.
 - A dandelion slows time.
 
