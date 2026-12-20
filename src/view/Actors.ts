@@ -19,15 +19,13 @@ const FALL = [0, 1, 2]
 const LAND = 3
 const TILT = 0.26
 /** Extra poses, nudged (display px at the feet) so the head stays where the running fox's head was. */
-const REG: Record<string, number> = { stumble: -52, glance: -37, sit: 0, 'sit-flick': -24, emerge: 11, swept: -50, dive: -31, 'dive-deep': -8 }
+const REG: Record<string, number> = { stumble: -52, glance: -37, sit: 0, emerge: 11, swept: -50, dive: -31, 'dive-deep': -8 }
 /** Seconds: knocked into a stumble, pouncing into a burrow then dropping into its tunnel, leaping up the exit shaft, the hop out. */
 const STUMBLE = 0.38
 const DIVE_SINK = 0.2
 const DIVE_END = 0.42
 const EXIT_LEAP = 0.18
 const HOP = 0.24
-/** Slower than this (m/s), the title's fox sits down. */
-const SIT_SPEED = 0.8
 /** How far a knock sends Dash back (px). */
 const KNOCK = 36
 
@@ -197,11 +195,10 @@ export class Actors {
   /** This leap's highest point (m) and fastest fall (m/s), for the landing frames and squash. */
   private apex = 0
   private fall = 0
-  /** Seconds since a knock, a dive and an exit; how long the title's fox has sat. */
+  /** Seconds since a knock, a dive and an exit. */
   private hitT = 9
   private diveT = 9
   private exitT = 9
-  private sitT = 0
   private holeX = 0
   private trail = 0
   /** Hazards shaken by a knock: id -> seconds since. */
@@ -240,7 +237,7 @@ export class Actors {
     this.effects = []
     this.dog.visible = false
     this.gateX = -Infinity
-    this.glance = this.squash = this.tilt = this.phase = this.apex = this.fall = this.sitT = 0
+    this.glance = this.squash = this.tilt = this.phase = this.apex = this.fall = 0
     this.hitT = this.diveT = this.exitT = 9
     this.wobble.clear()
   }
@@ -497,10 +494,7 @@ export class Actors {
       tilt = 0.14 * (1 - k)
       y -= Math.sin(Math.min(1, k * 2.5) * Math.PI) * 16 + Math.abs(Math.sin(this.hitT * 36)) * 3 * (1 - k)
     } else if (this.glance > 0 && this.glance < 0.9) extra('glance', 0.12)
-    else if (run.speed < SIT_SPEED && d.lane === 'surface') {
-      this.sitT += dt
-      extra(this.sitT % 2.6 > 2.2 ? 'sit-flick' : 'sit', 0.15)
-    } else {
+    else {
       // the stride's cadence follows the ground speed so the paws don't slide
       let cadence = Math.min(52, Math.max(run.speed * 3.2, Math.min(14, run.speed * 5)))
       const mud = run.inMud && d.invincible <= 0
@@ -519,7 +513,6 @@ export class Actors {
       this.phase += dt * cadence
       if (mud && Math.floor(this.phase / 12) !== step) this.puff('pickups/dust', x - 40, y, 0.28, 0x6b3f1f, { vx: -160, vy: -60 })
     }
-    if (!key.startsWith('sit')) this.sitT = 0
 
     // knocked back, then easing up to his place
     if (this.hitT < 3) x -= KNOCK * (this.hitT < 0.06 ? this.hitT / 0.06 : Math.exp(-(this.hitT - 0.06) / 0.3))
