@@ -10,6 +10,9 @@ import { H, PX, SURFACE, resize, view } from './Layout'
 import { DEPTHS, names, Parallax } from './Parallax'
 import { Roots } from './Roots'
 
+/** Design px of jump height before the cropped view starts to lift (a tap stays put, a held jump lifts it). */
+const LIFT_FROM = 84
+
 export type Mode = 'title' | 'play' | 'paused' | 'over'
 
 /** The Pixi app and the run it shows: fixed-step simulation, then one render of the scene. */
@@ -146,14 +149,15 @@ export class Stage {
     for (const e of r.events) {
       this.actors.event(e, r)
       this.onEvent?.(e)
-      if (e.type === 'caught' || e.type === 'swept') this.mode = 'over'
+      if (r.over) this.mode = 'over'
     }
     r.events.length = 0
 
     const cam = r.dash.x
-    // a crop that can't show the top of a feather leap rises with Dash, then settles back
-    const head = r.dash.lane === 'surface' ? SURFACE - r.dash.y * PX - 200 : H
-    this.camY += (Math.max(0, Math.min(view.top, head)) - this.camY) * Math.min(1, dt * 8)
+    // a cropped (phone) view rises with any big jump, more than enough to keep his head in, then settles back
+    const up = r.dash.lane === 'surface' ? Math.max(0, r.dash.y * PX) : 0
+    const target = Math.min(view.top - Math.max(0, up - LIFT_FROM), SURFACE - up - 200)
+    this.camY += (Math.max(0, Math.min(view.top, target)) - this.camY) * Math.min(1, dt * 8)
     this.app.stage.y = -this.camY * view.scale
     this.parallax.update(cam, r.world, scaled)
     this.roots.update(cam, r.course.hazards)
