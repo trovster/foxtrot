@@ -75,6 +75,14 @@ Grids on a transparent background, with one item centred in each cell and nothin
 - **under-small** (4 × 2): mole, ammonite, treasure chest with coins, mushrooms, sleeping hedgehog, acorn cache, old horseshoe, snail.
 - **farmstead** (one image): a farmhouse and barn with a gate, for the mid layer.
 
+## Still to paint
+
+Codex ran out of credits before these were made: `riverside-summer-{mid,near,ground}`, `riverside-autumn-{mid,near,ground}`, `riverside-winter-{near,ground}` and `tunnel`. Until they exist, the game shows the meadow layers of the same season at the riverside, and draws the tunnel as a plain dark burrow. To add them, use the same brief as the other seasons:
+
+> You are the illustrator for Foxtrot. Read `docs/artwork.md` first: it is the style guide and spec. The attached images are the references. The approved layer set `art/ref/meadow-spring-{far,mid,near,ground}.png` sets the style, the level of detail, and the layout of each depth. Every new layer must match the layer of its depth. Generate one image at a time, as wide as the tool allows (about 2.35:1), with a real alpha channel. Save each one as `art/raw/<name>.png`.
+
+Then run `python3 scripts/layers.py`. The game picks up the new files on the next build, and the tunnel interior appears in the cut-away by itself.
+
 ## Logo and cards
 
 - **Logo:** FOXTROT in Unbounded Black, with two pointed fox ears on the first O. The title screen uses `logo-mask.png` as a live inverse mask: a veil covers the running game except inside the letters, so the moving scenery shows through. `logo.webp` fills the letters with a dawn meadow made from the game's own layers, for the splash, rotate prompt and launch images.

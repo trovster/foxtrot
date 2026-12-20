@@ -1,7 +1,7 @@
-import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js'
+import { Container, Graphics, Sprite, Text, TilingSprite, type Texture } from 'pixi.js'
 import type { Hazard, Item, Span } from '../game/Course'
 import type { Run, RunEvent } from '../game/Run'
-import { anims, frames } from './Art'
+import { anims, frames, layer } from './Art'
 import { PX, SURFACE, TUNNEL_FLOOR, sx, view } from './Layout'
 
 /** Sprite scales: the fox reads a little larger than his hitbox, which feels fair. */
@@ -121,7 +121,7 @@ export class Actors {
   private dog = new Sprite()
   private hazards = new Map<number, Container>()
   private items = new Map<number, Sprite>()
-  private tunnels = new Map<number, Graphics>()
+  private tunnels = new Map<number, Container>()
   private vignettes = new Map<number, Sprite>()
   private covers = new Map<number, Container>()
   private farm = new Sprite(frames['farmstead/farmstead'])
@@ -261,9 +261,18 @@ export class Actors {
 
     sync(this.tunnels, c.tunnels.filter((t) => visible(t.x0, t.x1)), (t) => t.x0, (t: Span) => {
       const w = (t.x1 - t.x0) * PX
-      const g = new Graphics()
-        .roundRect(-30, TUNNEL_FLOOR - 160, w + 60, 190, 90).fill({ color: 0x2c1a10, alpha: 0.92 })
-        .roundRect(-10, TUNNEL_FLOOR - 4, w + 20, 16, 8).fill(0x4a2e1a)
+      const g = new Container()
+      const shape = (c: Graphics) => c.roundRect(-30, TUNNEL_FLOOR - 160, w + 60, 190, 90)
+      g.addChild(shape(new Graphics()).fill({ color: 0x2c1a10, alpha: 0.92 }))
+      // the painted tunnel interior, when there is one (docs/artwork.md), clipped to the burrow's shape
+      const tex = layer('tunnel')
+      if (tex) {
+        const inside = new TilingSprite({ texture: tex, x: -30, y: TUNNEL_FLOOR - 160, width: w + 60, height: 190 })
+        inside.tileScale.set(190 / tex.height)
+        const mask = shape(new Graphics()).fill(0xffffff)
+        g.addChild(inside, mask)
+        inside.mask = mask
+      } else g.addChild(new Graphics().roundRect(-10, TUNNEL_FLOOR - 4, w + 20, 16, 8).fill(0x4a2e1a))
       this.under.addChild(g)
       return g
     }, (g, t) => (g.x = sx(t.x0, cam)))

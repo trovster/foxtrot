@@ -54,7 +54,7 @@ export class Stage {
     const world = new World(1, this.opts.overrides)
     const at = this.opts.at ?? 0
     const first = DEPTHS.flatMap((d) => names(world, at, d.key).concat(`meadow-spring-${d.key}`))
-    await load([...first, 'sky-day', 'sky-dawn', 'sky-dusk', 'sky-night'], progress)
+    await load([...first, 'sky-day', 'sky-dawn', 'sky-dusk', 'sky-night', 'tunnel'], progress)
 
     this.parallax = new Parallax()
     this.actors = new Actors()
