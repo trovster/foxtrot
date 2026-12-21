@@ -248,6 +248,14 @@ test('the same seed lays out the same course', () => {
   assert.notEqual(lay(7), lay(8))
 })
 
+test('small finds may lie in a scatter, and nothing underground sits in a tunnel', () => {
+  const c = new Course(new World(3), 0)
+  c.ensure(5000)
+  const v = c.vignettes
+  assert(v.some((a, i) => i > 0 && a.kind === v[i - 1].kind && a.x - v[i - 1].x < 7 && ['acorns', 'mushrooms', 'ammonite', 'horseshoe'].includes(a.kind)), 'no scatter of finds in 5 km')
+  for (const a of v) assert(!c.tunnels.some((t) => a.x > t.x0 - 4 && a.x < t.x1 + 4), `${a.kind} at ${a.x} in a tunnel`)
+})
+
 test('farms come at 1200 m, then every 1200-1500 m', () => {
   const c = new Course(new World(5), 0)
   c.ensure(7000)

@@ -32,6 +32,11 @@ const KNOCK = 36
 /** Underground scenes drawn large, filling most of the soil's depth as in the landscapes: scale and centre height. The
  *  dinosaur is about 6 m long; the badgers' den sits low. The rest are small, at varied depths. */
 const BIG: Record<string, [number, number]> = { dinosaur: [1.15, 878], badgers: [0.95, 902] }
+/** The small ones' scales: the finds a touch smaller, the chest and the hedgehog and mole a little bigger. */
+const SIZE: Record<string, number> = {
+  warren: 0.42 * 1.05, roots: 0.42, chest: 0.36 * 1.1, mole: 0.36 * 1.1, hedgehog: 0.36 * 1.1,
+  acorns: 0.36 * 0.95, mushrooms: 0.36 * 0.95, ammonite: 0.36 * 0.95, horseshoe: 0.36 * 0.95, snail: 0.36,
+}
 
 const clamp = (v: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v))
 const ease = (k: number) => k * k * (3 - 2 * k)
@@ -378,7 +383,7 @@ export class Actors {
       const s = new Sprite(tex)
       s.anchor.set(0.5)
       const big = BIG[v.kind]
-      s.scale.set(big ? big[0] : frames[`under-wide/${v.kind}`] ? 0.42 : 0.36)
+      s.scale.set(big ? big[0] : SIZE[v.kind])
       s.y = big ? big[1] : 880 + (v.id % 3) * 45
       this.under.addChildAt(s, 0)
       return s

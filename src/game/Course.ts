@@ -55,6 +55,8 @@ const FARM = PATTERNS.find((p) => p.ground.includes('G'))!
 export const VIGNETTES = [
   'badgers', 'dinosaur', 'warren', 'roots', 'mole', 'ammonite', 'chest', 'mushrooms', 'hedgehog', 'acorns', 'horseshoe', 'snail',
 ]
+/** Small finds, which may lie in a scatter of up to three a few metres apart. */
+const FINDS = ['acorns', 'mushrooms', 'ammonite', 'horseshoe']
 
 const SOLID: Record<string, [HazardKind, number, number]> = {
   F: ['fence', 0.3, 0.7],
@@ -214,10 +216,12 @@ export class Course {
     this.end = xs[n] + (6 + rand(this.rng) * 7) * k
     // Underground scenery between the stretches, never inside a tunnel.
     while (this.nextVignette < this.end) {
-      const v = this.nextVignette
-      if (!this.tunnels.some((t) => v > t.x0 - 4 && v < t.x1 + 4))
-        this.vignettes.push({ id: id(), kind: VIGNETTES[Math.floor(rand(this.rng) * VIGNETTES.length)], x: v })
-      this.nextVignette += 18 + rand(this.rng) * 26
+      let v = this.nextVignette
+      const kind = VIGNETTES[Math.floor(rand(this.rng) * VIGNETTES.length)]
+      const n = FINDS.includes(kind) ? 1 + Math.floor(rand(this.rng) * 3) : 1
+      for (let j = 0; j < n && v < this.end; j++, v += 3 + rand(this.rng) * 3)
+        if (!this.tunnels.some((t) => v > t.x0 - 4 && v < t.x1 + 4)) this.vignettes.push({ id: id(), kind, x: v })
+      this.nextVignette = v + 15 + rand(this.rng) * 26
     }
   }
 }
