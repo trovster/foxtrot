@@ -12,7 +12,7 @@ Foxtrot is a relaxed, endless side-scrolling runner. Dash, a cheeky orange fox, 
 
 The title screen's **How to play** explains the apples, the dog and the power-ups.
 
-> **Pickups.**
+**Pickups.**
 - Apples give a burst of speed, push the dog back and give back a lost apple (up to five).
 - Blackberries make Dash invincible: brambles and mud don't slow him, and knocks cost no apples.
 - A feather gives one long, floaty leap.
