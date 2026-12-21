@@ -139,6 +139,11 @@ def seamless(im):
     return out
 
 
+# The tunnel painting's passage, as fractions of its height: from just under the roof to below the floor, so the floor
+# (73% down the painting) lands 84% down the game's burrow shape, where Dash runs.
+TUNNEL_CROP = (0.245, 0.83)
+
+
 def build(src):
     name = src.stem
     im = Image.open(src).convert('RGBA')
@@ -148,6 +153,9 @@ def build(src):
         im = clean_alpha(im)
         if name.endswith('-ground'):
             im = align_ground(deroot(im))
+        if name == 'tunnel':
+            top, bottom = TUNNEL_CROP
+            im = im.crop((0, round(im.height * top), im.width, round(im.height * bottom)))
         im = seamless(im)
     out = OUT / f'{name}.webp'
     im.save(out, quality=QUALITY, method=6)

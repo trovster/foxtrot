@@ -36,7 +36,7 @@ Each depth is a band image: very wide, about 2.35:1, the widest the generator gi
 | `<biome>-<season>-mid` | 80–700 | Mid-distance tree line, hedgerows and fields. Tree tops 10–40% from the top, transparent above; solid field across the lower third to the bottom edge |
 | `<biome>-<season>-near` | 0–720 | Foreground on transparent: one large tree (trunk from the bottom edge, canopy to the top edge) around 35–55% across, plus low bushes, ferns, flowers and grass clumps along the bottom edge |
 | `<biome>-<season>-ground` | 640–1080 | Cross-section ground: a perfectly level bright grass edge across the top, blade tips 8–12% from the top and transparent above; then rich layered brown soil with stones, pebbles and fine roots, opaque to the bottom edge. No holes, animals, fossils or tunnels |
-| `tunnel` | 780–1040 | Horizontally tileable underground tunnel interior: teal-shadowed cave, packed earth floor along the bottom, dangling roots, glowing motes |
+| `tunnel` | 840–1030, opaque | Underground tunnel interior, seen side-on: teal-shadowed back wall, dangling roots, glowing motes. Painted as one long, low passage across the full width (roof about 25% down, a level packed-earth floor about 75% down, soil above and below). `layers.py` crops it to the passage (`TUNNEL_CROP`), so the floor lands 84% down the game's burrow shape, where Dash runs, and the tile is about 740 units wide |
 
 **Biomes:**
 
@@ -80,14 +80,6 @@ The streams keep only their water (or ice) and rocks, in a rounded bowl with a d
 ## Roots
 
 `layers.py` paints the roots out of the ground strips: a strip repeats every 6.5 m, so its two roots passed several times a screen. The game draws its own instead (`src/view/Roots.ts`): 32 root systems that hang from the grass line, each set at a random spot, size and facing; roots arching out of the tunnel floor, each its own shape; and none under a stream. All are in the painted roots' flat orange (`#b65a34`).
-
-## Still to paint
-
-Codex ran out of credits before these were made: `riverside-summer-{mid,near,ground}`, `riverside-autumn-{mid,near,ground}`, `riverside-winter-{near,ground}` and `tunnel`. Until they exist, the game shows the meadow layers of the same season at the riverside, and draws the tunnel as a plain dark burrow. To add them, use the same brief as the other seasons:
-
-> You are the illustrator for Foxtrot. Read `docs/artwork.md` first: it is the style guide and spec. The attached images are the references. The approved layer set `art/ref/meadow-spring-{far,mid,near,ground}.png` sets the style, the level of detail, and the layout of each depth. Every new layer must match the layer of its depth. Generate one image at a time, as wide as the tool allows (about 2.35:1), with a real alpha channel. Save each one as `art/raw/<name>.png`.
-
-Then run `python3 scripts/layers.py`. The game picks up the new files on the next build, and the tunnel interior appears in the cut-away by itself.
 
 ## Logo and cards
 
