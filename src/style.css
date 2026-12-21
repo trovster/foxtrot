@@ -369,6 +369,33 @@ h1.logo {
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
   background: var(--orange);
 }
+/* The artwork gallery: the paintings and Dash's sprite sheets, each in a 16:9 frame with its caption. */
+.ui .gallery {
+  --shot: min(78vw, calc((100dvh - 130px) * 16 / 9), 1100px);
+}
+.ui .gallery .cards {
+  padding-inline: max(var(--left), calc(50vw - var(--shot) / 2));
+}
+.ui .shot {
+  flex: none;
+  width: var(--shot);
+  margin: 0;
+  scroll-snap-align: center;
+  text-align: center;
+}
+.ui .shot img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+.ui .shot figcaption {
+  margin-top: 8px;
+  font-size: 16px;
+}
 .ui .back {
   display: inline-flex;
   align-items: center;

@@ -7,6 +7,15 @@ const BASE = import.meta.env.BASE_URL
 const BEST_KEY = 'foxtrot:best'
 const MUTE_KEY = 'foxtrot:muted'
 const CARDS = ['dash', 'run', 'leap', 'burrow']
+/** The artwork gallery behind Meet Dash (scripts/artwork.py): the paintings, then Dash's run. */
+const GALLERY = [
+  ['artwork/dash.webp', 'Dash and the orchard leap'],
+  ['artwork/leap.webp', 'Over the woodland brook'],
+  ['artwork/underground.webp', 'Down the hollow way'],
+  ['dash/run.gif', 'Dash at full gallop'],
+  ['dash/sprites.webp', 'The run cycle: 24 frames'],
+  ['dash/sprites-12.webp', 'The run cycle: 12 frames'],
+]
 /** ms the game over panel ignores input for, as it comes up at once: one last mashed jump doesn't press Run again. */
 const ARM = 500
 const ENDS: Record<Over, string> = { caught: 'Caught!', swept: 'Swept away!', hungry: 'Out of apples!' }
@@ -60,7 +69,7 @@ export class UI {
   private root = el('div', 'ui', '', document.body)
   private best = Number(load(BEST_KEY)) || 0
   private muted = load(MUTE_KEY) === '1'
-  private screens: Record<'title' | 'hud' | 'pause' | 'over' | 'meet' | 'how', HTMLElement>
+  private screens: Record<'title' | 'hud' | 'pause' | 'over' | 'meet' | 'how' | 'gallery', HTMLElement>
   private dist: HTMLElement
   private lives: HTMLElement
   private shownLives = -1
@@ -123,8 +132,17 @@ export class UI {
     const meet = el('section', 'meet', '', r)
     const cards = el('div', 'cards', '', meet)
     for (const c of CARDS) cards.insertAdjacentHTML('beforeend', `<img class="card" src="${BASE}assets/img/cards/dash-${c}.webp" alt="Dash: ${c}" draggable="false">`)
-    btn(ICONS.back + ' Back', 'btn alt back', () => this.show('title'), meet)
-    this.carousel(meet, cards)
+    const meetRow = el('div', 'row', '', meet)
+    btn(ICONS.back + ' Back', 'btn alt back', () => this.show('title'), meetRow)
+    btn('Artwork', 'btn alt', () => this.show('gallery'), meetRow)
+    this.carousel(meet, cards, () => this.show('title'))
+
+    const gallery = el('section', 'meet gallery', '', r)
+    const shots = el('div', 'cards', '', gallery)
+    for (const [src, caption] of GALLERY)
+      shots.insertAdjacentHTML('beforeend', `<figure class="shot"><img src="${BASE}assets/img/${src}" alt="${caption}" loading="lazy" draggable="false"><figcaption>${caption}</figcaption></figure>`)
+    btn(ICONS.back + ' Back', 'btn alt back', () => this.show('meet'), gallery)
+    this.carousel(gallery, shots, () => this.show('meet'))
 
     // how to play: a line for each rule, beside its sprite from the game
     const ico = (name: string, h: number) => icon(css(name, h))
@@ -144,7 +162,7 @@ export class UI {
 
     el('div', 'rotate', `<div class="logo"><img src="${BASE}assets/ui/logo.webp" alt="Foxtrot"></div><p>Turn your device sideways to run.</p>`, r)
 
-    this.screens = { title, hud, pause, over, meet, how }
+    this.screens = { title, hud, pause, over, meet, how, gallery }
     this.show('title')
     this.paintSound()
 
@@ -172,7 +190,7 @@ export class UI {
     // auto-repeating, or one last jump, as the game over panel appears doesn't skip it)
     addEventListener('keydown', (e) => {
       if (e.repeat || e.target instanceof HTMLButtonElement) return
-      const aside = this.screens.meet.classList.contains('on') || this.screens.how.classList.contains('on')
+      const aside = ['meet', 'how', 'gallery'].some((k) => this.screens[k as keyof UI['screens']].classList.contains('on'))
       if (e.code === 'Escape' && this.screens.how.classList.contains('on')) this.show('title')
       if ((e.code === 'Enter' || e.code === 'Space') && (stage.mode === 'title' || stage.mode === 'over') && !aside) {
         e.preventDefault()
@@ -181,11 +199,11 @@ export class UI {
     })
   }
 
-  /** Touch swipes the cards natively; arrows, a mouse drag, the wheel and the arrow keys move them too. */
-  private carousel(meet: HTMLElement, cards: HTMLElement) {
+  /** Touch swipes the cards natively; arrows, a mouse drag, the wheel and the arrow keys move them too. Escape goes back. */
+  private carousel(meet: HTMLElement, cards: HTMLElement, back: () => void) {
     const go = (dir: number) => cards.scrollBy({ left: dir * ((cards.firstElementChild as HTMLElement).offsetWidth + 24), behavior: 'smooth' })
-    const prev = btn(ICONS.back, 'btn alt ib prev', () => go(-1), meet, 'Previous card')
-    const next = btn(ICONS.next, 'btn alt ib next', () => go(1), meet, 'Next card')
+    const prev = btn(ICONS.back, 'btn alt ib prev', () => go(-1), meet, 'Previous')
+    const next = btn(ICONS.next, 'btn alt ib next', () => go(1), meet, 'Next')
     const ends = () => {
       prev.disabled = cards.scrollLeft < 8
       next.disabled = cards.scrollLeft > cards.scrollWidth - cards.clientWidth - 8
@@ -216,7 +234,7 @@ export class UI {
     addEventListener('keydown', (e) => {
       if (!meet.classList.contains('on')) return
       if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') go(e.code === 'ArrowLeft' ? -1 : 1)
-      else if (e.code === 'Escape') this.show('title')
+      else if (e.code === 'Escape') back()
     })
   }
 

@@ -1,0 +1,59 @@
+"""The artwork gallery behind Meet Dash: the landscape paintings with the FOXTROT logo, and Dash's sprite sheets.
+
+    python3 scripts/logo.py && python3 scripts/artwork.py
+
+landscapes/<painting>.png -> public/assets/img/artwork/<name>.webp: each painting at full size with the logo in cream (as
+on the cards, a little bigger) in a top corner, clear of the painting's tree.
+dash/sprites.png, art/ref/dash-12.png, dash/run.gif -> public/assets/img/dash/: Dash's run-cycle sheets and animation.
+"""
+import shutil
+from pathlib import Path
+from PIL import Image
+
+from cards import CREAM, LOGO, shadowed
+
+ROOT = Path(__file__).resolve().parent.parent
+ART = ROOT / 'public/assets/img/artwork'
+DASH = ROOT / 'public/assets/img/dash'
+# painting -> (name, corner for the logo)
+PAINTINGS = {
+    'Fox Dash and the Orchard Leap-1.png': ('dash', 'right'),
+    "Dash's Apple Leap Over the Woodland Brook-2.png": ('leap', 'right'),
+    'Dash in the Hollow Way-3.png': ('underground', 'left'),
+}
+LOGO_WIDTH = 0.40  # of the painting's width
+MARGIN = 0.035     # of the painting's width, from the top and the side
+
+
+def painting(src, corner):
+    im = Image.open(src).convert('RGBA')
+    w = im.width
+    logo = Image.open(LOGO).getchannel('A')
+    logo = logo.crop(logo.getbbox())
+    lw = round(w * LOGO_WIDTH)
+    logo = logo.resize((lw, round(logo.height * lw / logo.width)), Image.LANCZOS)
+    m = round(w * MARGIN)
+    mark = Image.new('L', im.size, 0)
+    mark.paste(logo, (m if corner == 'left' else w - m - lw, m))
+    shadowed(im, mark, CREAM, offset=5, blur=9)
+    return im.convert('RGB')
+
+
+def save(im, out, **opts):
+    im.save(out, **opts)
+    print(f'{out.relative_to(ROOT)}  {out.stat().st_size // 1024} KB')
+
+
+def main():
+    ART.mkdir(parents=True, exist_ok=True)
+    DASH.mkdir(parents=True, exist_ok=True)
+    for src, (name, corner) in PAINTINGS.items():
+        save(painting(ROOT / 'landscapes' / src, corner), ART / f'{name}.webp', quality=86, method=6)
+    save(Image.open(ROOT / 'dash/sprites.png').convert('RGBA'), DASH / 'sprites.webp', quality=90, method=6)
+    save(Image.open(ROOT / 'art/ref/dash-12.png').convert('RGBA'), DASH / 'sprites-12.webp', quality=90, method=6)
+    shutil.copyfile(ROOT / 'dash/run.gif', DASH / 'run.gif')
+    print(f'{(DASH / "run.gif").relative_to(ROOT)}  {(DASH / "run.gif").stat().st_size // 1024} KB')
+
+
+if __name__ == '__main__':
+    main()
