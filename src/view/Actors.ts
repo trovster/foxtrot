@@ -382,8 +382,10 @@ export class Actors {
       const tex = frames[`under-wide/${v.kind}`] ?? frames[`under-small/${v.kind}`]
       const s = new Sprite(tex)
       s.anchor.set(0.5)
-      s.scale.set(frames[`under-wide/${v.kind}`] ? 0.42 : 0.36)
-      s.y = 880 + (v.id % 3) * 45
+      // the dinosaur fills most of the soil's depth (about 6 m long), as in the paintings; the rest sit small at varied depths
+      const big = v.kind === 'dinosaur'
+      s.scale.set(big ? 1.15 : frames[`under-wide/${v.kind}`] ? 0.42 : 0.36)
+      s.y = big ? 878 : 880 + (v.id % 3) * 45
       this.under.addChildAt(s, 0)
       return s
     }, (s, v) => (s.x = sx(v.x, cam)))

@@ -73,7 +73,7 @@ Grids on a transparent background, with one item centred in each cell and nothin
 
 The streams keep only their water (or ice) and rocks, in a rounded bowl with a dark rim, and the lip of grass or snow over each bank. `sprites.py` drops their painted bank soil, so a stream sits in the ground strip's own soil, whatever its colour.
 - **pickups** (4 × 2): apple, blackberries, feather, dandelion clock, sparkle, dust puff, splash, pawprint.
-- **under-wide** (2 × 2): sleeping badger family, dinosaur skeleton, rabbit warren with rabbits, spreading root system.
+- **under-wide** (2 × 2): sleeping badger family, dinosaur skeleton, rabbit warren with rabbits, spreading root system. The game draws the dinosaur large (about 6 m long, filling most of the soil's depth, as in the landscapes) and the other vignettes small.
 - **under-small** (4 × 2): mole, ammonite, treasure chest with coins, mushrooms, sleeping hedgehog, acorn cache, old horseshoe, snail.
 - **farmstead** (one image): a farmhouse and barn with a gate, for the mid layer.
 
