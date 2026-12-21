@@ -11,7 +11,9 @@ const offline = {
       readdirSync(`public/${dir}`, { withFileTypes: true }).flatMap((e) =>
         e.name.startsWith('.') ? [] : e.isDirectory() ? pub(`${dir}${e.name}/`) : [`${dir}${e.name}`],
       )
-    const files = ['./', ...Object.keys(bundle), ...pub('').filter((f) => !f.startsWith('assets/startup/'))].sort() // launch images are only read by iOS at install
+    // launch images are only read by iOS at install; Meet Dash's artwork, sprite sheets and video are fetched online only
+    const online = ['assets/startup/', 'assets/img/artwork/', 'assets/img/dash/', 'assets/video/']
+    const files = ['./', ...Object.keys(bundle), ...pub('').filter((f) => !online.some((d) => f.startsWith(d)))].sort()
     // built files carry content hashes in their names; public files don't, so hash their contents into the version
     const hash = createHash('sha1').update(JSON.stringify(files))
     for (const f of files) if (!(f in bundle) && f !== './') hash.update(readFileSync(`public/${f}`))

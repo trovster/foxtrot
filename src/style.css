@@ -323,6 +323,11 @@ h1.logo {
   align-items: center;
   justify-content: center;
   gap: 16px;
+  /* the strip along the bottom for Back and the view buttons, pinned there so they hold still between views */
+  --foot: calc(var(--bottom) + 66px);
+  padding-bottom: var(--foot);
+  --card: min(72vh, 560px, calc(100dvh - var(--foot) - 32px));
+  box-sizing: border-box;
   background: rgba(23, 57, 58, 0.82);
   pointer-events: auto;
 }
@@ -331,7 +336,7 @@ h1.logo {
   gap: 24px;
   max-width: 100%;
   /* half a card in from the edge, so the first and last cards can centre (card width: height × 1000 / 1400) */
-  padding: 8px max(var(--left), calc(50vw - min(36vh, 280px) * 1000 / 1400));
+  padding: 8px max(var(--left), calc(50vw - var(--card) * 500 / 1400));
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
@@ -347,7 +352,7 @@ h1.logo {
 .ui .prev,
 .ui .next {
   position: absolute;
-  top: 50%;
+  top: calc(50% - var(--foot) / 2);
   translate: 0 -50%;
 }
 .ui .prev {
@@ -362,39 +367,73 @@ h1.logo {
 }
 .ui .card {
   flex: none;
-  height: min(72vh, 560px);
+  height: var(--card);
   aspect-ratio: 1000 / 1400;
   border-radius: 22px;
   scroll-snap-align: center;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
   background: var(--orange);
 }
-/* The artwork gallery: the paintings and Dash's sprite sheets, each in a 16:9 frame with its caption. */
-.ui .gallery {
-  --shot: min(78vw, calc((100dvh - 130px) * 16 / 9), 1100px);
+/* Meet Dash's other views (artwork, animation, video): each picture in a 16:9 frame. A button for each view along the
+   bottom, the current one orange; offline, only the cards are there, so the buttons go. Back sits bottom left. */
+.ui .wide {
+  --shot: min(78vw, calc((100dvh - var(--foot) - 40px) * 16 / 9), 1100px);
 }
-.ui .gallery .cards {
+.ui .wide .cards {
   padding-inline: max(var(--left), calc(50vw - var(--shot) / 2));
 }
 .ui .shot {
   flex: none;
-  width: var(--shot);
-  margin: 0;
-  scroll-snap-align: center;
-  text-align: center;
-}
-.ui .shot img {
   display: block;
-  width: 100%;
+  width: var(--shot);
   aspect-ratio: 16 / 9;
   object-fit: contain;
+  scroll-snap-align: center;
   border-radius: 18px;
   background: rgba(255, 255, 255, 0.07);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }
-.ui .shot figcaption {
-  margin-top: 8px;
-  font-size: 16px;
+.ui .anim .shot {
+  background: #9bc4e1;
+}
+.ui .tabs {
+  position: absolute;
+  left: 50%;
+  bottom: var(--bottom);
+  translate: -50% 0;
+}
+.ui .tabs .btn {
+  padding: 0 20px;
+}
+.ui .tabs .btn.on {
+  background: var(--orange);
+  color: #fff;
+  box-shadow: 0 4px 0 #b8520c, 0 8px 18px rgba(0, 0, 0, 0.25);
+}
+.ui.offline .tabs {
+  display: none;
+}
+.ui .meet .back {
+  position: absolute;
+  left: var(--left);
+  bottom: var(--bottom);
+}
+@media (max-width: 760px) {
+  .ui .tabs {
+    gap: 8px;
+  }
+  .ui .tabs .btn {
+    padding: 0 14px;
+    font-size: 17px;
+  }
+}
+/* too narrow to centre the buttons clear of Back: line them up on the right */
+@media (max-width: 660px) {
+  .ui .tabs {
+    left: auto;
+    right: var(--right);
+    translate: none;
+  }
 }
 .ui .back {
   display: inline-flex;

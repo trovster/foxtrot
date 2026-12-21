@@ -7,11 +7,17 @@ const BASE = import.meta.env.BASE_URL
 const BEST_KEY = 'foxtrot:best'
 const MUTE_KEY = 'foxtrot:muted'
 const CARDS = ['dash', 'run', 'leap', 'burrow']
-/** The artwork gallery behind Meet Dash (scripts/artwork.py): the paintings, then Dash's run. */
-const GALLERY = [
+/** Meet Dash's views (scripts/artwork.py): the cards, then, online only (they aren't cached for offline play), the
+ *  paintings, Dash's run as an animation and sprite sheets, and the prototype video. */
+const VIEWS = { meet: 'Cards', art: 'Artwork', anim: 'Animation', video: 'Video' }
+type View = keyof typeof VIEWS
+const ONLINE: View[] = ['art', 'anim', 'video']
+const ARTWORK = [
   ['artwork/dash.webp', 'Dash and the orchard leap'],
   ['artwork/leap.webp', 'Over the woodland brook'],
   ['artwork/underground.webp', 'Down the hollow way'],
+]
+const ANIMATION = [
   ['dash/run.gif', 'Dash at full gallop'],
   ['dash/sprites.webp', 'The run cycle: 24 frames'],
   ['dash/sprites-12.webp', 'The run cycle: 12 frames'],
@@ -69,7 +75,8 @@ export class UI {
   private root = el('div', 'ui', '', document.body)
   private best = Number(load(BEST_KEY)) || 0
   private muted = load(MUTE_KEY) === '1'
-  private screens: Record<'title' | 'hud' | 'pause' | 'over' | 'meet' | 'how' | 'gallery', HTMLElement>
+  private screens: Record<'title' | 'hud' | 'pause' | 'over' | 'how' | View, HTMLElement>
+  private video: HTMLVideoElement
   private dist: HTMLElement
   private lives: HTMLElement
   private shownLives = -1
@@ -129,20 +136,36 @@ export class UI {
     btn('Run again', 'btn', () => this.play(), over)
     btn('Menu', 'btn alt', () => this.toTitle(), over)
 
-    const meet = el('section', 'meet', '', r)
-    const cards = el('div', 'cards', '', meet)
-    for (const c of CARDS) cards.insertAdjacentHTML('beforeend', `<img class="card" src="${BASE}assets/img/cards/dash-${c}.webp" alt="Dash: ${c}" draggable="false">`)
-    const meetRow = el('div', 'row', '', meet)
-    btn(ICONS.back + ' Back', 'btn alt back', () => this.show('title'), meetRow)
-    btn('Artwork', 'btn alt', () => this.show('gallery'), meetRow)
-    this.carousel(meet, cards, () => this.show('title'))
-
-    const gallery = el('section', 'meet gallery', '', r)
-    const shots = el('div', 'cards', '', gallery)
-    for (const [src, caption] of GALLERY)
-      shots.insertAdjacentHTML('beforeend', `<figure class="shot"><img src="${BASE}assets/img/${src}" alt="${caption}" loading="lazy" draggable="false"><figcaption>${caption}</figcaption></figure>`)
-    btn(ICONS.back + ' Back', 'btn alt back', () => this.show('meet'), gallery)
-    this.carousel(gallery, shots, () => this.show('meet'))
+    // Meet Dash: the cards, the artwork, the animation and the video, with a button for each along the bottom
+    const view = (cls: string) => el('section', `meet ${cls}`.trim(), '', r)
+    const tabs = (s: HTMLElement, current: View) => {
+      const row = el('div', 'row tabs', '', s)
+      for (const [v, label] of Object.entries(VIEWS) as [View, string][]) {
+        const b = btn(label, `btn alt${v === current ? ' on' : ''}`, () => this.show(v), row)
+        if (v === current) b.setAttribute('aria-current', 'page')
+      }
+      btn(ICONS.back + ' Back', 'btn alt back', () => this.show('title'), s)
+    }
+    const strip = (s: HTMLElement, html: string) => {
+      const c = el('div', 'cards', html, s)
+      this.carousel(s, c)
+    }
+    const img = ([src, alt]: string[], cls = 'shot') => `<img class="${cls}" src="${BASE}assets/img/${src}" alt="${alt}" loading="lazy" draggable="false">`
+    const meet = view('')
+    strip(meet, CARDS.map((c) => img([`cards/dash-${c}.webp`, `Dash: ${c}`], 'card')).join(''))
+    tabs(meet, 'meet')
+    const art = view('wide')
+    strip(art, ARTWORK.map((a) => img(a)).join(''))
+    tabs(art, 'art')
+    const anim = view('wide anim')
+    strip(anim, ANIMATION.map((a) => img(a)).join(''))
+    tabs(anim, 'anim')
+    const video = view('wide')
+    // muted and inline, so it may play by itself; it loads when its view first opens
+    this.video = el('video', 'shot', '', video)
+    Object.assign(this.video, { muted: true, loop: true, playsInline: true, preload: 'none' })
+    this.video.setAttribute('aria-label', 'Dash running: the prototype video')
+    tabs(video, 'video')
 
     // how to play: a line for each rule, beside its sprite from the game
     const ico = (name: string, h: number) => icon(css(name, h))
@@ -162,7 +185,15 @@ export class UI {
 
     el('div', 'rotate', `<div class="logo"><img src="${BASE}assets/ui/logo.webp" alt="Foxtrot"></div><p>Turn your device sideways to run.</p>`, r)
 
-    this.screens = { title, hud, pause, over, meet, how, gallery }
+    this.screens = { title, hud, pause, over, how, meet, art, anim, video }
+    // the artwork, animation and video are only there online
+    const online = () => {
+      this.root.classList.toggle('offline', !navigator.onLine)
+      if (!navigator.onLine && ONLINE.some((v) => this.screens[v].classList.contains('on'))) this.show('meet')
+    }
+    addEventListener('online', online)
+    addEventListener('offline', online)
+    online()
     this.show('title')
     this.paintSound()
 
@@ -189,9 +220,10 @@ export class UI {
     // Enter or Space starts a run from the title and game over screens (a focused button keeps its own key; a held key
     // auto-repeating, or one last jump, as the game over panel appears doesn't skip it)
     addEventListener('keydown', (e) => {
-      if (e.repeat || e.target instanceof HTMLButtonElement) return
-      const aside = ['meet', 'how', 'gallery'].some((k) => this.screens[k as keyof UI['screens']].classList.contains('on'))
-      if (e.code === 'Escape' && this.screens.how.classList.contains('on')) this.show('title')
+      if (e.repeat) return
+      const aside = (['how', ...Object.keys(VIEWS)] as (keyof UI['screens'])[]).some((k) => this.screens[k].classList.contains('on'))
+      if (e.code === 'Escape' && aside) return this.show('title')
+      if (e.target instanceof HTMLButtonElement) return
       if ((e.code === 'Enter' || e.code === 'Space') && (stage.mode === 'title' || stage.mode === 'over') && !aside) {
         e.preventDefault()
         if (stage.mode === 'title' || !this.screens.over.inert) this.play()
@@ -199,8 +231,8 @@ export class UI {
     })
   }
 
-  /** Touch swipes the cards natively; arrows, a mouse drag, the wheel and the arrow keys move them too. Escape goes back. */
-  private carousel(meet: HTMLElement, cards: HTMLElement, back: () => void) {
+  /** Touch swipes the cards natively; arrows, a mouse drag, the wheel and the arrow keys move them too. */
+  private carousel(meet: HTMLElement, cards: HTMLElement) {
     const go = (dir: number) => cards.scrollBy({ left: dir * ((cards.firstElementChild as HTMLElement).offsetWidth + 24), behavior: 'smooth' })
     const prev = btn(ICONS.back, 'btn alt ib prev', () => go(-1), meet, 'Previous')
     const next = btn(ICONS.next, 'btn alt ib next', () => go(1), meet, 'Next')
@@ -234,7 +266,6 @@ export class UI {
     addEventListener('keydown', (e) => {
       if (!meet.classList.contains('on')) return
       if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') go(e.code === 'ArrowLeft' ? -1 : 1)
-      else if (e.code === 'Escape') back()
     })
   }
 
@@ -242,6 +273,10 @@ export class UI {
     for (const [k, s] of Object.entries(this.screens)) s.classList.toggle('on', k === name || (k === 'hud' && name === 'pause'))
     this.root.dataset.screen = name ?? ''
     if (name === 'title') this.bestTitle.textContent = this.best ? `Best ${metres(this.best)}` : ''
+    if (name === 'video') {
+      this.video.src ||= `${BASE}assets/video/dash.mp4`
+      void this.video.play().catch(() => {}) // a browser may still refuse: then it shows the first frame
+    } else this.video.pause()
     this.sound()?.click()
   }
 
