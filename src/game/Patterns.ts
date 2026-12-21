@@ -8,7 +8,7 @@ import type { Biome } from './World'
  *             t tall grass over this metre (hides what's under it)
  * Ground row: . open   F fence   W dry-stone wall   ~ stream   M mud   B bramble   H hay bale   S sheep   P puddle (rain only)
  *             O burrow hole   o tunnel exit   G farm gate (a sheepdog chases from here)
- * Tunnel row (burrow patterns only, from O to o): = tunnel   a / A apple   r root
+ * Tunnel row (burrow patterns only, from O to o): = tunnel   a / A apple (a clear run: nothing to trip on down there)
  *
  * `end` patterns stop a chase: the dog won't cross their wall or stream, and loses Dash down their burrow.
  */
@@ -43,7 +43,7 @@ export const PATTERNS: Pattern[] = [
   { name: 'burrow', biomes: ALL, from: 150, weight: 1.4,
     air: '',
     ground: '..O.....F.....~~~.....B.....o.......',
-    tunnel: '  ==a=a=a==r===A=a=a==r==a=a=       ' },
+    tunnel: '  ==a=a=a======A=a=a=====a=a=       ' },
 
   // Meadow: brambles, tall grass, dandelions, feathers
   { name: 'bramble', biomes: ['meadow', 'woodland'], from: 0, weight: 3,

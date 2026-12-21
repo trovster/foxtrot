@@ -3,7 +3,7 @@ import { MIN_SPEED, baseSpeed, rand, type World } from './World'
 
 export type Lane = 'surface' | 'tunnel'
 export type HazardKind =
-  | 'fence' | 'wall' | 'stream' | 'ice' | 'mud' | 'bramble' | 'hay' | 'sheep' | 'puddle' | 'burrow' | 'exit' | 'gate' | 'root'
+  | 'fence' | 'wall' | 'stream' | 'ice' | 'mud' | 'bramble' | 'hay' | 'sheep' | 'puddle' | 'burrow' | 'exit' | 'gate'
 export type ItemKind = 'apple' | 'berries' | 'feather' | 'dandelion'
 
 export interface Hazard {
@@ -209,7 +209,6 @@ export class Course {
       }
       const t = tunnel[i], mid = xs[i] + (xs[i + 1] - xs[i]) / 2
       if (t === 'a' || t === 'A') this.items.push({ id: id(), kind: 'apple', lane: 'tunnel', x: mid, y: t === 'a' ? 0.35 : 0.75, taken: false })
-      if (t === 'r') add({ kind: 'root', lane: 'tunnel', x: mid - 0.15, w: 0.3, h: 0.4 })
     }
 
     this.end = xs[n] + (6 + rand(this.rng) * 7) * k

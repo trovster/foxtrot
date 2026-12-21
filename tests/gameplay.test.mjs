@@ -128,7 +128,7 @@ test('every pattern uses only its legend, with the rows no longer than the groun
     assert.match(p.ground, /^[.FW~MBHSPOoG]+$/, p.name)
     assert.match(p.air, /^[ .aAbfdt]*$/, p.name)
     assert(p.air.length <= p.ground.length, `${p.name} air row`)
-    assert(!p.tunnel || (p.tunnel.length <= p.ground.length && /^[ =aAr]*$/.test(p.tunnel)), `${p.name} tunnel row`)
+    assert(!p.tunnel || (p.tunnel.length <= p.ground.length && /^[ =aA]*$/.test(p.tunnel)), `${p.name} tunnel row`)
     assert.equal(p.ground.includes('O'), p.ground.includes('o'), `${p.name} burrow without exit`)
   }
 })

@@ -131,7 +131,7 @@ export class UI {
     const item = (art: string, title: string, text: string) => `<li><span class="art">${art}</span><p><b>${title}</b> ${text}</p></li>`
     const how = el('section', 'how', `<h2>How to play</h2><div class="sheet"><div class="cols"><ul>${[
       item(ico('dash/run-00', 34), 'Jump', 'Tap, click or press Space; hold for a higher leap. At a burrow Dash dives in by himself.'),
-      item(`<span class="five">${ico('pickups/apple', 22).repeat(LIVES)}</span>`, 'Five apples', 'Every knock (a fence, wall, bramble, hay bale, sheep or root) costs one. Eat apples to win them back. Run out and the run is over.'),
+      item(`<span class="five">${ico('pickups/apple', 22).repeat(LIVES)}</span>`, 'Five apples', 'Every knock (a fence, wall, bramble, hay bale or sheep) costs one. Eat apples to win them back. Run out and the run is over.'),
       item(ico('props/stream', 24), 'Streams', 'Leap them: fall in and Dash is swept away.'),
       item(ico('dog-run/run-03', 28), 'The sheepdog', 'Pass a farm and its dog gives chase. Each stumble lets it gain; clean running pulls away. Shake it off over a stream or a stone wall, or down a burrow.'),
     ].join('')}</ul><ul><li class="head"><h3>Power-ups</h3></li>${[

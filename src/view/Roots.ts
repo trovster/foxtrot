@@ -70,22 +70,6 @@ function design(i: number) {
   return g
 }
 
-/** A root arching out of a tunnel floor and back in (w wide, h high, feet at y = 0), with rootlets hanging off it. */
-export function drawArch(g: GraphicsContext, seed: number, w: number, h: number) {
-  const r = rng(seed, 11)
-  const lean = (rand(r) - 0.5) * w * 0.35
-  const flip = rand(r) < 0.5 ? -1 : 1
-  const a: P = [(-w / 2) * flip, 8]
-  const b: P = [(w / 2) * flip, 8]
-  // the curve's midpoint is (a + 2c + b) / 4: put it at the arch's top
-  const c: P = [2 * lean, 2 * -h - 8]
-  limb(g, a, c, b, 12 + rand(r) * 4, 6 + rand(r) * 3)
-  for (let i = 0, n = 2 + Math.floor(rand(r) * 3); i < n; i++) {
-    const t = 0.15 + rand(r) * 0.7
-    grow(g, r, at(a, c, b, t), (rand(r) - 0.5) * 1.2, 10 + rand(r) * 14, 4.5, rand(r) < 0.5 ? 1 : 0)
-  }
-}
-
 /** Roots hanging from the grass line into the soil band, every one its own shape; they scroll with the ground. */
 export class Roots {
   c = new Container()

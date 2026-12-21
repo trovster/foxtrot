@@ -35,10 +35,9 @@ const STAGGER: Partial<Record<HazardKind, [number, number]>> = {
   bramble: [0.5, 0.5],
   hay: [0.8, 0.4],
   sheep: [0.8, 0.4],
-  root: [0.5, 0.5],
 }
 /** Hazards that count towards a combo when cleared without a stumble. */
-const CLEARABLE = new Set<HazardKind>(['fence', 'wall', 'stream', 'mud', 'bramble', 'hay', 'sheep', 'puddle', 'root'])
+const CLEARABLE = new Set<HazardKind>(['fence', 'wall', 'stream', 'mud', 'bramble', 'hay', 'sheep', 'puddle'])
 export const MUD = 0.55
 export const BOOST = 1.2
 export const BOOST_TIME = 1.5

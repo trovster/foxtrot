@@ -8,7 +8,7 @@ Foxtrot is a relaxed, endless side-scrolling runner. Dash, a cheeky orange fox, 
 
 **Controls.** Tap, click or press Space, Up or W to jump; hold for a higher leap. At a burrow hole Dash dives into the tunnel below on his own. P or Escape pauses and M mutes. The game is landscape only.
 
-**Hazards.** Jump the fences, walls, brambles, hay bales, sheep and tunnel roots; a clip makes Dash stumble and costs one of his five apples (shown beside the distance). Run out of apples and the run ends. Mud slows him down, and puddles and ice make him slide. Falling into a stream ends the run.
+**Hazards.** Jump the fences, walls, brambles, hay bales and sheep; a clip makes Dash stumble and costs one of his five apples (shown beside the distance). Run out of apples and the run ends. Mud slows him down, and puddles and ice make him slide. Falling into a stream ends the run.
 
 The title screen's **How to play** explains the apples, the dog and the power-ups.
 

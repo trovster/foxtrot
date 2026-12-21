@@ -4,7 +4,6 @@ import { JUMP_V } from '../game/Dash'
 import type { Run, RunEvent } from '../game/Run'
 import { anims, frames, layer } from './Art'
 import { H, PX, SURFACE, TUNNEL_FLOOR, sx, view } from './Layout'
-import { drawArch } from './Roots'
 
 /** Sprite scales: the fox reads a little larger than his hitbox, which feels fair. */
 const DASH_SCALE = 0.48
@@ -29,6 +28,10 @@ const EXIT_LEAP = 0.18
 const HOP = 0.24
 /** How far a knock sends Dash back (px). */
 const KNOCK = 36
+
+/** Underground scenes drawn large, filling most of the soil's depth as in the landscapes: scale and centre height. The
+ *  dinosaur is about 6 m long; the badgers' den sits low. The rest are small, at varied depths. */
+const BIG: Record<string, [number, number]> = { dinosaur: [1.15, 878], badgers: [0.95, 902] }
 
 const clamp = (v: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v))
 const ease = (k: number) => k * k * (3 - 2 * k)
@@ -98,14 +101,6 @@ function hazard(h: Hazard, winter: boolean): Container {
     case 'gate':
       c.addChild(sprite(frames['props/gate'], w / 2, 8, 0.62))
       break
-    case 'root': {
-      // a root arching out of the tunnel floor, each one its own shape
-      const g = new Graphics()
-      drawArch(g.context, h.id, 70 + (h.id % 5) * 9, h.h * PX * (0.95 + (h.id % 3) * 0.1))
-      g.x = w / 2
-      c.addChild(g)
-      break
-    }
     case 'sheep': {
       const s = sprite(anims['sheep/walk'][0], w / 2, 6, SHEEP_SCALE)
       s.label = 'sheep'
@@ -382,10 +377,9 @@ export class Actors {
       const tex = frames[`under-wide/${v.kind}`] ?? frames[`under-small/${v.kind}`]
       const s = new Sprite(tex)
       s.anchor.set(0.5)
-      // the dinosaur fills most of the soil's depth (about 6 m long), as in the paintings; the rest sit small at varied depths
-      const big = v.kind === 'dinosaur'
-      s.scale.set(big ? 1.15 : frames[`under-wide/${v.kind}`] ? 0.42 : 0.36)
-      s.y = big ? 878 : 880 + (v.id % 3) * 45
+      const big = BIG[v.kind]
+      s.scale.set(big ? big[0] : frames[`under-wide/${v.kind}`] ? 0.42 : 0.36)
+      s.y = big ? big[1] : 880 + (v.id % 3) * 45
       this.under.addChildAt(s, 0)
       return s
     }, (s, v) => (s.x = sx(v.x, cam)))
