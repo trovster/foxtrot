@@ -2,7 +2,7 @@
 
 # Foxtrot
 
-**Meet Dash, run wild.**
+> **Meet Dash, run wild.**
 
 Foxtrot is a relaxed, endless side-scrolling runner. Dash, a cheeky orange fox, runs through a painted English countryside of meadow, farmland, woodland edge and riverside. The seasons turn from spring to winter, and dawn turns to night, as the distance grows. It is built with PixiJS. Run `npm ci` and `npm run dev` with Node 24 (`.nvmrc`). `npm test` checks the gameplay, including that every hazard pattern can be cleared. `npm run build` runs TypeScript and produces `dist/`.
 
@@ -12,7 +12,7 @@ Foxtrot is a relaxed, endless side-scrolling runner. Dash, a cheeky orange fox, 
 
 The title screen's **How to play** explains the apples, the dog and the power-ups.
 
-**Pickups.**
+> **Pickups.**
 - Apples give a burst of speed, push the dog back and give back a lost apple (up to five).
 - Blackberries make Dash invincible: brambles and mud don't slow him, and knocks cost no apples.
 - A feather gives one long, floaty leap.
