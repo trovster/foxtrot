@@ -34,6 +34,7 @@ const ICONS = {
   on: svg(SPEAKER + LINES('M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12')),
   off: svg(SPEAKER + LINES('M15 9l6 6m0-6l-6 6')),
   pause: svg('<path d="M7 5h3v14H7zM14 5h3v14h-3z" fill="currentColor"/>'),
+  play: svg('<path d="M8 5v14l11-7z" fill="currentColor"/>'),
   back: svg(LINES('M15 5l-7 7 7 7')),
   next: svg(LINES('M9 5l7 7-7 7')),
 }
@@ -77,6 +78,8 @@ export class UI {
   private muted = load(MUTE_KEY) === '1'
   private screens: Record<'title' | 'hud' | 'pause' | 'over' | 'how' | View, HTMLElement>
   private video: HTMLVideoElement
+  /** Paused by its button: a hidden tab coming back leaves it paused. */
+  private held = false
   private dist: HTMLElement
   private lives: HTMLElement
   private shownLives = -1
@@ -162,9 +165,21 @@ export class UI {
     tabs(anim, 'anim')
     const video = view('wide')
     // muted and inline, so it may play by itself; it loads when its view first opens
-    this.video = el('video', 'shot', '', video)
+    const player = el('div', 'player', '', video)
+    this.video = el('video', 'shot', '', player)
     Object.assign(this.video, { muted: true, loop: true, playsInline: true, preload: 'none' })
     this.video.setAttribute('aria-label', 'Dash running: the prototype video')
+    const toggle = () => {
+      this.held = !this.video.paused
+      if (this.held) this.video.pause()
+      else void this.video.play().catch(() => {})
+    }
+    const pp = btn(ICONS.pause, 'btn alt ib', toggle, player, 'Pause')
+    this.video.onclick = toggle
+    this.video.onplay = this.video.onpause = this.video.onemptied = () => {
+      pp.innerHTML = this.video.paused ? ICONS.play : ICONS.pause
+      pp.setAttribute('aria-label', this.video.paused ? 'Play' : 'Pause')
+    }
     tabs(video, 'video')
 
     // how to play: a line for each rule, beside its sprite from the game
@@ -215,6 +230,8 @@ export class UI {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) away()
       this.sound()?.setPaused(document.hidden || stage.mode === 'paused')
+      if (document.hidden) this.video.pause()
+      else if (this.screens.video.classList.contains('on') && !this.held) void this.video.play().catch(() => {})
     })
     matchMedia('(orientation: portrait)').addEventListener('change', (m) => m.matches && away())
     // Enter or Space starts a run from the title and game over screens (a focused button keeps its own key; a held key
@@ -274,9 +291,15 @@ export class UI {
     this.root.dataset.screen = name ?? ''
     if (name === 'title') this.bestTitle.textContent = this.best ? `Best ${metres(this.best)}` : ''
     if (name === 'video') {
-      this.video.src ||= `${BASE}assets/video/dash.mp4`
+      this.held = false
+      this.video.src = `${BASE}assets/video/dash.mp4`
       void this.video.play().catch(() => {}) // a browser may still refuse: then it shows the first frame
-    } else this.video.pause()
+    } else if (this.video.getAttribute('src')) {
+      // away from its view the video lets go of what it has loaded
+      this.video.pause()
+      this.video.removeAttribute('src')
+      this.video.load()
+    }
     this.sound()?.click()
   }
 

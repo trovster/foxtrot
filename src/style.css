@@ -393,6 +393,17 @@ h1.logo {
   background: rgba(255, 255, 255, 0.07);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }
+.ui .player {
+  position: relative;
+}
+.ui .player video {
+  cursor: pointer;
+}
+.ui .player .ib {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+}
 .ui .anim .shot {
   background: #9bc4e1;
 }
