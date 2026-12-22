@@ -4,7 +4,7 @@ import type { Weather } from '../game/World'
 import { H, PX, SURFACE, TUNNEL_FLOOR, view } from './Layout'
 
 /** A texture drawn once on a canvas. */
-function canvas(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
+export function canvas(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
   const c = document.createElement('canvas')
   c.width = w
   c.height = h

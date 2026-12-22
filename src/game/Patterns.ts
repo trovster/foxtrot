@@ -8,7 +8,7 @@ import type { Biome } from './World'
  *             t tall grass over this metre (hides what's under it)
  * Ground row: . open   F fence   W dry-stone wall   ~ stream   M mud   B bramble   H hay bale   S sheep   P puddle (rain only)
  *             O burrow hole   o tunnel exit   G farm gate (a sheepdog chases from here)
- * Tunnel row (burrow patterns only, from O to o): = tunnel   a / A apple (a clear run: nothing to trip on down there)
+ * Tunnel row (burrow patterns only, from O to o): = tunnel   a apple, just the one (a clear run: nothing to trip on down there)
  *
  * `end` patterns stop a chase: the dog won't cross their wall or stream, and loses Dash down their burrow.
  */
@@ -31,19 +31,19 @@ export const PATTERNS: Pattern[] = [
   { name: 'fence', biomes: ALL, from: 0, weight: 4,
     air: '',
     ground: '....F.....' },
-  { name: 'fence apples', biomes: ALL, from: 0, weight: 3,
-    air: '...aAa....',
+  { name: 'fence apple', biomes: ALL, from: 0, weight: 3,
+    air: '    A     ',
     ground: '....F.....' },
   { name: 'two fences', biomes: ALL, from: 120, weight: 2,
     air: '          a  ',
     ground: '....F.....F..' },
   { name: 'brook', biomes: ['meadow', 'woodland', 'riverside'], from: 0, weight: 3,
-    air: '    AA    ',
+    air: '    A     ',
     ground: '....~~....' },
   { name: 'burrow', biomes: ALL, from: 150, weight: 1.4,
     air: '',
     ground: '..O.....F.....~~~.....B.....o.......',
-    tunnel: '  ==a=a=a======A=a=a=====a=a=       ' },
+    tunnel: '  =============a=============       ' },
 
   // Meadow: brambles, tall grass, dandelions, feathers
   { name: 'bramble', biomes: ['meadow', 'woodland'], from: 0, weight: 3,
@@ -62,7 +62,7 @@ export const PATTERNS: Pattern[] = [
     air: '..d......a........',
     ground: '........F...B.....' },
   { name: 'feather stretch', biomes: ['meadow', 'riverside'], from: 150, weight: 1,
-    air: '.f..........AAA.......',
+    air: '.f...........A........',
     ground: '.......B.....~~...B....' },
 
   // Farmland: hay, sheep, mud, the farm
@@ -70,7 +70,7 @@ export const PATTERNS: Pattern[] = [
     air: '     A     ',
     ground: '....HH.....' },
   { name: 'hay over mud', biomes: ['farmland'], from: 0, weight: 2,
-    air: '     aa A     ',
+    air: '        A     ',
     ground: '....HH..MMM....' },
   { name: 'sheep', biomes: ['farmland'], from: 0, weight: 3,
     air: '',
@@ -79,7 +79,7 @@ export const PATTERNS: Pattern[] = [
     air: '',
     ground: '.....S......S.....' },
   { name: 'mud', biomes: ['farmland', 'riverside'], from: 0, weight: 3,
-    air: '    aaa    ',
+    air: '     a     ',
     ground: '....MMM....' },
   { name: 'fence and mud', biomes: ['farmland'], from: 60, weight: 2,
     air: '',
@@ -102,7 +102,7 @@ export const PATTERNS: Pattern[] = [
 
   // Riverside: streams, puddles, mud
   { name: 'wide stream', biomes: ['riverside'], from: 250, weight: 3,
-    air: '    AAA     ',
+    air: '     A      ',
     ground: '....~~~.....' },
   { name: 'stepping streams', biomes: ['riverside'], from: 250, weight: 2,
     air: '',
@@ -119,10 +119,10 @@ export const PATTERNS: Pattern[] = [
     air: '',
     ground: '......W.......' },
   { name: 'millstream', biomes: ALL, from: 0, weight: 1, end: true,
-    air: '      AAA       ',
+    air: '       A        ',
     ground: '......~~~.......' },
   { name: 'escape burrow', biomes: ALL, from: 0, weight: 1, end: true,
     air: '',
     ground: '..O..........~~~....o..',
-    tunnel: '  ==a=a=a=a=a=a=a=a=   ' },
+    tunnel: '  =========a========   ' },
 ]

@@ -3,6 +3,7 @@ import type { Hazard, Item, Span } from '../game/Course'
 import { JUMP_V } from '../game/Dash'
 import type { Run, RunEvent } from '../game/Run'
 import { anims, frames, layer } from './Art'
+import { canvas } from './Atmosphere'
 import { H, PX, SURFACE, TUNNEL_FLOOR, sx, view } from './Layout'
 
 /** Sprite scales: the fox reads a little larger than his hitbox, which feels fair. */
@@ -41,6 +42,11 @@ const SIZE: Record<string, number> = {
 const clamp = (v: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v))
 const ease = (k: number) => k * k * (3 - 2 * k)
 type Clip = '' | 'above' | 'tunnel'
+
+/** A tunnel's outline, from its mouth at x = 0. */
+const burrowShape = (t: Span) => new Graphics().roundRect(-30, TUNNEL_FLOOR - 160, (t.x1 - t.x0) * PX + 60, 190, 90)
+/** Px between a tunnel's fireflies: close enough for their glows to meet. */
+const FLY_GAP = 170
 
 const floorY = (lane: string) => (lane === 'tunnel' ? TUNNEL_FLOOR : SURFACE)
 const prop = (name: string, winter: boolean): Texture => (winter && frames[`props-winter/${name}`]) || frames[`props/${name}`]
@@ -178,6 +184,8 @@ export class Actors {
   fx = new Container()
   /** In front of everything: tall grass. */
   fore = new Container()
+  /** Over the night, not graded: the fireflies that light the tunnels after dark. */
+  glow = new Container()
   /** Not graded by the time of day: the dog indicator. */
   hud = new Container()
 
@@ -189,6 +197,18 @@ export class Actors {
   private hazards = new Map<number, Container>()
   private items = new Map<number, Sprite>()
   private tunnels = new Map<number, Container>()
+  private glows = new Map<number, Container>()
+  /** A firefly: a bright speck in a wide, warm halo. */
+  private fly = canvas(256, 256, (g) => {
+    const grad = g.createRadialGradient(128, 128, 0, 128, 128, 128)
+    grad.addColorStop(0, 'rgba(255,252,214,1)')
+    grad.addColorStop(0.03, 'rgba(255,244,160,1)')
+    grad.addColorStop(0.07, 'rgba(255,214,96,0.5)')
+    grad.addColorStop(0.35, 'rgba(255,186,70,0.25)')
+    grad.addColorStop(1, 'rgba(255,170,50,0)')
+    g.fillStyle = grad
+    g.fillRect(0, 0, 256, 256)
+  })
   private vignettes = new Map<number, Sprite>()
   private covers = new Map<number, Container>()
   private farm = new Sprite(frames['farmstead/farmstead'])
@@ -237,7 +257,7 @@ export class Actors {
   }
 
   reset() {
-    for (const m of [this.hazards, this.items, this.tunnels, this.vignettes, this.covers]) {
+    for (const m of [this.hazards, this.items, this.tunnels, this.glows, this.vignettes, this.covers]) {
       for (const c of m.values()) c.destroy({ children: true })
       m.clear()
     }
@@ -360,23 +380,49 @@ export class Actors {
       s.rotation = Math.sin(this.t * 2 + i.id) * 0.12
     })
 
-    sync(this.tunnels, c.tunnels.filter((t) => visible(t.x0, t.x1)), (t) => t.x0, (t: Span) => {
+    const tunnels = c.tunnels.filter((t) => visible(t.x0, t.x1))
+    sync(this.tunnels, tunnels, (t) => t.x0, (t: Span) => {
       const w = (t.x1 - t.x0) * PX
       const g = new Container()
-      const shape = (c: Graphics) => c.roundRect(-30, TUNNEL_FLOOR - 160, w + 60, 190, 90)
-      g.addChild(shape(new Graphics()).fill({ color: 0x2c1a10, alpha: 0.92 }))
+      g.addChild(burrowShape(t).fill({ color: 0x2c1a10, alpha: 0.92 }))
       // the painted tunnel interior, when there is one (docs/artwork.md), clipped to the burrow's shape
       const tex = layer('tunnel')
       if (tex) {
         const inside = new TilingSprite({ texture: tex, x: -30, y: TUNNEL_FLOOR - 160, width: w + 60, height: 190 })
         inside.tileScale.set(190 / tex.height)
-        const mask = shape(new Graphics()).fill(0xffffff)
+        const mask = burrowShape(t).fill(0xffffff)
         g.addChild(inside, mask)
         inside.mask = mask
       } else g.addChild(new Graphics().roundRect(-10, TUNNEL_FLOOR - 4, w + 20, 16, 8).fill(0x4a2e1a))
       this.under.addChild(g)
       return g
     }, (g, t) => (g.x = sx(t.x0, cam)))
+
+    this.glow.alpha = clamp((run.world.darkness(cam) - 0.35) / 0.4) // none at dusk, all out well before full night
+    this.glow.visible = this.glow.alpha > 0
+    sync(this.glows, tunnels, (t) => t.x0, (t) => {
+      const g = new Container()
+      for (let x = FLY_GAP / 2; x < (t.x1 - t.x0) * PX; x += FLY_GAP) {
+        const s = new Sprite(this.fly)
+        s.anchor.set(0.5)
+        s.blendMode = 'add'
+        g.addChild(s)
+      }
+      // their light stays in the tunnel, off the soil around it
+      g.mask = g.addChild(burrowShape(t).fill(0xffffff))
+      this.glow.addChild(g)
+      return g
+    }, (g, t) => {
+      g.x = sx(t.x0, cam)
+      g.children.forEach((s, i) => {
+        if (s === g.mask) return
+        // each wanders about its own spot, brightening and dimming in its own time
+        s.x = FLY_GAP * (i + 0.5) + Math.sin(this.t * 0.7 + i * 2.4) * 60
+        s.y = TUNNEL_FLOOR - 78 + Math.sin(this.t * 0.9 + i * 4.1) * 48
+        s.scale.set(1.8 + Math.sin(i * 7.3) * 0.3)
+        s.alpha = 0.75 + Math.sin(this.t * 2.2 + i * 5.7) * 0.25
+      })
+    })
 
     sync(this.vignettes, c.vignettes.filter((v) => visible(v.x - 4, v.x + 4)), (v) => v.id, (v) => {
       const tex = frames[`under-wide/${v.kind}`] ?? frames[`under-small/${v.kind}`]

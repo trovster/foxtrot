@@ -47,8 +47,8 @@ export interface Vignette {
 
 /** Metres of course kept generated ahead of Dash: enough for the widest screen and the farmhouse on the mid layer. */
 export const LOOKAHEAD = 70
-/** The first farm (and its sheepdog) comes this far in (m); each next one FARM_GAP m after the last. */
-export const FARM_FIRST = 1200
+/** The first farm (and its sheepdog) comes this far in (m), early in the first farmland; each next one FARM_GAP m after the last. */
+export const FARM_FIRST = 300
 export const FARM_GAP = [1200, 1500] as const
 const FARM = PATTERNS.find((p) => p.ground.includes('G'))!
 
@@ -210,7 +210,7 @@ export class Course {
         this.covers.push({ x0: xs[i], x1: xs[j + 1] })
       }
       const t = tunnel[i], mid = xs[i] + (xs[i + 1] - xs[i]) / 2
-      if (t === 'a' || t === 'A') this.items.push({ id: id(), kind: 'apple', lane: 'tunnel', x: mid, y: t === 'a' ? 0.35 : 0.75, taken: false })
+      if (t === 'a') this.items.push({ id: id(), kind: 'apple', lane: 'tunnel', x: mid, y: 0.35, taken: false })
     }
 
     this.end = xs[n] + (6 + rand(this.rng) * 7) * k

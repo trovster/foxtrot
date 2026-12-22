@@ -128,7 +128,7 @@ test('every pattern uses only its legend, with the rows no longer than the groun
     assert.match(p.ground, /^[.FW~MBHSPOoG]+$/, p.name)
     assert.match(p.air, /^[ .aAbfdt]*$/, p.name)
     assert(p.air.length <= p.ground.length, `${p.name} air row`)
-    assert(!p.tunnel || (p.tunnel.length <= p.ground.length && /^[ =aA]*$/.test(p.tunnel)), `${p.name} tunnel row`)
+    assert(!p.tunnel || (p.tunnel.length <= p.ground.length && /^[ =]*a[ =]*$/.test(p.tunnel)), `${p.name} tunnel row: one apple`)
     assert.equal(p.ground.includes('O'), p.ground.includes('o'), `${p.name} burrow without exit`)
   }
 })
@@ -256,12 +256,12 @@ test('small finds may lie in a scatter, and nothing underground sits in a tunnel
   for (const a of v) assert(!c.tunnels.some((t) => a.x > t.x0 - 4 && a.x < t.x1 + 4), `${a.kind} at ${a.x} in a tunnel`)
 })
 
-test('farms come at 1200 m, then every 1200-1500 m', () => {
+test('the first farm comes at 300 m, then one every 1200-1500 m', () => {
   const c = new Course(new World(5), 0)
   c.ensure(7000)
   const gates = c.hazards.filter((h) => h.kind === 'gate').map((h) => h.x)
   assert(gates.length >= 4, `${gates.length} farms in 7 km`)
-  assert(gates[0] >= 1200 && gates[0] < 1260, `first farm at ${gates[0]}`)
+  assert(gates[0] >= 300 && gates[0] < 360, `first farm at ${gates[0]}`)
   for (let i = 1; i < gates.length; i++) {
     const gap = gates[i] - gates[i - 1]
     assert(gap >= 1200 && gap < 1560, `farm ${i} ${gap.toFixed(0)} m after the last`)

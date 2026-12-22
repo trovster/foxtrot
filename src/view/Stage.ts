@@ -67,7 +67,7 @@ export class Stage {
     this.controls = new Controls(el)
     const [far, mid, near, ground] = this.parallax.strips.map((s) => s.c)
     this.land.addChild(far, mid, this.atmos.haze, near, this.actors.back, ground, this.roots.c, this.actors.under, this.actors.lane, this.actors.fx, this.actors.fore)
-    this.app.stage.addChild(this.parallax.sky, this.land, this.atmos.over, this.actors.hud, this.veil)
+    this.app.stage.addChild(this.parallax.sky, this.land, this.atmos.over, this.actors.glow, this.actors.hud, this.veil)
     try {
       this.logo.texture = await Assets.load<Texture>(`${import.meta.env.BASE_URL}assets/ui/logo-mask.png`)
       this.veil.addChild(this.veilRect, this.logo)
