@@ -1,7 +1,7 @@
 import { Container, Particle, ParticleContainer, Rectangle, Sprite, Texture } from 'pixi.js'
 import type { Run } from '../game/Run'
 import type { Weather } from '../game/World'
-import { H, PX, SURFACE, TUNNEL_FLOOR, view } from './Layout'
+import { H, PX, SURFACE, feetY, view } from './Layout'
 
 /** A texture drawn once on a canvas. */
 export function canvas(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
@@ -247,7 +247,7 @@ export class Atmosphere {
     // night: the world multiplied dark, except a soft pool of light around Dash, reaching ahead
     this.night.visible = dark > 0.01
     this.night.alpha = dark * 0.9
-    this.night.position.set(view.dashX + 140, run.dash.lane === 'tunnel' ? TUNNEL_FLOOR - 60 : SURFACE - 60 - run.dash.y * PX)
+    this.night.position.set(view.dashX + 140, feetY(run) - 60)
     this.night.scale.set(Math.max(view.W, H) * 2.4 / 512, Math.max(view.W, H) * 1.8 / 512)
   }
 }

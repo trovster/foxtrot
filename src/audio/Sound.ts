@@ -109,6 +109,10 @@ export class Sound {
     this.burst('bandpass', 500, 1700, 1.4, 0, 0.26, 0.22, true)
   }
 
+  duck() {
+    this.burst('bandpass', 1400, 400, 1.2, 0, 0.2, 0.18, true)
+  }
+
   land() {
     this.tone(120, 0, 0.1, 'sine', 0.18, 70)
     this.burst('lowpass', 700, 200, 0.7, 0, 0.08, 0.12, true)

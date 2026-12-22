@@ -37,7 +37,7 @@ Each depth is a band image: very wide, about 2.35:1, the widest the generator gi
 | `<biome>-<season>-mid` | 80–700 | Mid-distance tree line, hedgerows and fields. Tree tops 10–40% from the top, transparent above; solid field across the lower third to the bottom edge |
 | `<biome>-<season>-near` | 0–720 | Foreground on transparent: one large tree (trunk from the bottom edge, canopy to the top edge) around 35–55% across, plus low bushes, ferns, flowers and grass clumps along the bottom edge |
 | `<biome>-<season>-ground` | 640–1080 | Cross-section ground: a perfectly level bright grass edge across the top, blade tips 8–12% from the top and transparent above; then rich layered brown soil with stones, pebbles and fine roots, opaque to the bottom edge. No holes, animals, fossils or tunnels |
-| `tunnel` | 840–1030, opaque | Underground tunnel interior, seen side-on: teal-shadowed back wall, dangling roots, glowing motes. Painted as one long, low passage across the full width (roof about 25% down, a level packed-earth floor about 75% down, soil above and below). `layers.py` crops it to the passage (`TUNNEL_CROP`), so the floor lands 84% down the game's burrow shape, where Dash runs, and the tile is about 740 units wide |
+| `tunnel` | 840–1030, opaque | Underground tunnel interior, seen side-on: teal-shadowed back wall, dangling roots, glowing motes. Painted as one long, low passage across the full width (roof about 25% down, a level packed-earth floor about 75% down, soil above and below). `layers.py` crops it to the passage (`TUNNEL_CROP`), so the floor lands 84% down the game's burrow shape, where Dash runs, and the tile is about 670 units wide. The game bends it along each tunnel, up the slope at either end |
 
 **Biomes:**
 
@@ -66,6 +66,7 @@ Grids on a transparent background, with one item centred in each cell and nothin
 
 - **Dash:** the existing `dash/sprites.png`, a 6 × 4 grid of 600 × 280 run frames.
 - **dash-extra** (4 × 2): dive, dive deep, emerge, stumble, glance back, sit, sit with tail flick, swept away.
+- **dash-duck** (3 × 2): a six-frame crouched scurry, long and flat (under a third as high as it is long), for the gap under a tall wall.
 - **dog-run** (3 × 4): a black-and-white sheepdog redrawn over 12 of Dash's run frames, so the poses and grid match.
 - **dog-extra** (2 × 2): skid, bark, bark 2, sit.
 - **sheep** (2 × 2): a walk cycle.
@@ -73,6 +74,8 @@ Grids on a transparent background, with one item centred in each cell and nothin
 - **props-winter** (4 × 2): snowy versions of fence A, fence B, wall, hay bale and bramble, plus frozen stream, frosted tall grass, snowy burrow mound.
 
 The streams keep only their water (or ice) and rocks, in a rounded bowl with a dark rim, and the lip of grass or snow over each bank. `sprites.py` drops their painted bank soil, so a stream sits in the ground strip's own soil, whatever its colour.
+- **tall-wall** (2 × 1): a tall, narrow dry-stone wall on a big lintel stone, the bottom quarter an open gap with a dark, recessed back; then the same in snow.
+- **burrow-mouth** (2 × 1): a turf-capped mound with a big, dark, open mouth at its left end, flat `#2c1a10` right down to the bottom edge, where the tunnel's shaft carries on from it; then the same in snow. The exit is the same picture mirrored.
 - **pickups** (4 × 2): apple, blackberries, feather, dandelion clock, sparkle, dust puff, splash, pawprint.
 - **under-wide** (2 × 2): sleeping badger family, dinosaur skeleton, rabbit warren with rabbits, spreading root system. The game draws the dinosaur (about 6 m long) and the badgers' den large, filling most of the soil's depth as in the landscapes, and the other vignettes small.
 - **under-small** (4 × 2): mole, ammonite, treasure chest with coins, mushrooms, sleeping hedgehog, acorn cache, old horseshoe, snail.

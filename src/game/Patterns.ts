@@ -7,7 +7,7 @@ import type { Biome } from './World'
  * Air row:    a apple (low, caught running)   A apple (high, needs a jump)   b blackberries   f feather   d dandelion
  *             t tall grass over this metre (hides what's under it)
  * Ground row: . open   F fence   W dry-stone wall   ~ stream   M mud   B bramble   H hay bale   S sheep   P puddle (rain only)
- *             O burrow hole   o tunnel exit   G farm gate (a sheepdog chases from here)
+ *             T tall wall (duck under it)   O burrow hole   o tunnel exit   G farm gate (a sheepdog chases from here)
  * Tunnel row (burrow patterns only, from O to o): = tunnel   a apple, just the one (a clear run: nothing to trip on down there)
  *
  * `end` patterns stop a chase: the dog won't cross their wall or stream, and loses Dash down their burrow.
@@ -40,6 +40,15 @@ export const PATTERNS: Pattern[] = [
   { name: 'brook', biomes: ['meadow', 'woodland', 'riverside'], from: 0, weight: 3,
     air: '    A     ',
     ground: '....~~....' },
+  { name: 'tall wall', biomes: ALL, from: 100, weight: 2.5,
+    air: '',
+    ground: '.....T......' },
+  { name: 'duck then jump', biomes: ALL, from: 500, weight: 1.2,
+    air: '',
+    ground: '.....T.......F.....' },
+  { name: 'jump then duck', biomes: ALL, from: 700, weight: 1.2,
+    air: '',
+    ground: '....F.......T......' },
   { name: 'burrow', biomes: ALL, from: 150, weight: 1.4,
     air: '',
     ground: '..O.....F.....~~~.....B.....o.......',

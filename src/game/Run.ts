@@ -1,6 +1,6 @@
 import { Chase, APPLE_PUSH, GAP_START, NEAR } from './Chase'
 import { Course, type Hazard, type HazardKind, type Item, type Span } from './Course'
-import { BACK, Dash, FRONT, SLIP_TIME, STEP, type Input } from './Dash'
+import { BACK, DUCK_FALL, Dash, FRONT, SLIP_TIME, STEP, type Input } from './Dash'
 import type { Pattern } from './Patterns'
 import { World, baseSpeed, rand, type Overrides } from './World'
 
@@ -9,7 +9,7 @@ export type Over = 'caught' | 'swept' | 'hungry'
 export interface RunEvent {
   type:
     | 'jump' | 'land' | 'hit' | 'clear' | 'near' | 'pickup' | 'mud' | 'splash' | 'dive' | 'emerge'
-    | 'chase' | 'escape' | 'gust' | 'caught' | 'swept' | 'hungry'
+    | 'duck' | 'chase' | 'escape' | 'gust' | 'caught' | 'swept' | 'hungry'
   kind?: string
   x?: number
   id?: number
@@ -35,9 +35,10 @@ const STAGGER: Partial<Record<HazardKind, [number, number]>> = {
   bramble: [0.5, 0.5],
   hay: [0.8, 0.4],
   sheep: [0.8, 0.4],
+  tallwall: [0.8, 0.4],
 }
 /** Hazards that count towards a combo when cleared without a stumble. */
-const CLEARABLE = new Set<HazardKind>(['fence', 'wall', 'stream', 'mud', 'bramble', 'hay', 'sheep', 'puddle'])
+const CLEARABLE = new Set<HazardKind>(['fence', 'wall', 'stream', 'mud', 'bramble', 'hay', 'sheep', 'puddle', 'tallwall'])
 export const MUD = 0.55
 export const BOOST = 1.2
 export const BOOST_TIME = 1.5
@@ -50,6 +51,8 @@ export const GUST = 0.15
  *  surface doesn't rush past while he climbs. */
 export const EMERGE_SLOW = 0.4
 const EXIT_LEAD = 0.3
+/** And into a burrow, so the dive down its shaft can be seen. */
+export const DIVE_SLOW = 0.65
 /** Dash pounces into a burrow on his own from this far (m) before its mouth, or just past it, coming down from a hop. */
 export const DIVE_REACH = 0.6
 /** He pounces from any jump, but sails over from high in a feather leap. */
@@ -132,14 +135,17 @@ export class Run {
     if (d.boost > 0) m *= BOOST
     if (this.gust > 0) m *= 1 + GUST * this.gustDir
     if (d.emerge > 0 || (d.lane === 'tunnel' && this.tunnel && this.tunnel.x1 - d.x < this.base * EXIT_LEAD)) m *= EMERGE_SLOW
+    if (d.dive > 0) m *= DIVE_SLOW
     this.mult += (m - this.mult) * (1 - Math.exp(-dt / (m < this.mult ? 0.1 : 0.35)))
     this.speed = this.base * this.mult * (d.grounded ? 1 : d.airBoost)
     d.x += this.speed * dt
     this.course.ensure(d.x)
     for (const h of this.course.hazards) if (h.vx) h.x += h.vx * dt
 
+    const ducking = d.ducking
     const moved = d.move(dt, input, (x, y) => this.floor(x, y))
     if (moved) this.emit({ type: moved, x: d.x })
+    if (d.ducking && !ducking) this.emit({ type: 'duck', x: d.x })
     this.burrow()
     if (d.lane === 'tunnel' && this.tunnel && d.x >= this.tunnel.x1) {
       d.lane = 'surface'
@@ -174,6 +180,8 @@ export class Run {
 
   private collide() {
     const d = this.dash
+    const ducking = d.ducking
+    d.low = false
     if (d.dive > 0 || d.emerge > 0) return
     const back = d.x + BACK, front = d.x + FRONT
     this.inMud = false
@@ -192,13 +200,16 @@ export class Run {
       const over = front > h.x && back < h.x + h.w
       const inside = d.grounded && d.x > h.x && d.x < h.x + h.w
       const stagger = STAGGER[h.kind]
-      if (stagger && over && !h.hit && d.y < h.h - (h.kind === 'hay' ? 0.25 : 0)) {
+      const under = h.kind === 'tallwall' && over && d.y < h.h
+      if (under) d.low = true
+      if (stagger && over && !h.hit && d.y < h.h - (h.kind === 'hay' ? 0.25 : 0) && !(under && ducking)) {
         if (h.kind === 'bramble' && d.invincible > 0) continue
         h.hit = true
         this.streak = 0
         d.stagger = Math.max(d.stagger, stagger[0])
         d.staggerMult = stagger[1]
         if (h.kind === 'sheep') h.vx = 3 // bolts off ahead
+        if (under) d.vy = Math.min(d.vy, -DUCK_FALL) // off the stones and down through the gap
         if (d.invincible <= 0) this.lives--
         this.emit({ type: 'hit', kind: h.kind, id: h.id, x: h.x, value: this.lives })
         if (this.lives <= 0) this.end('hungry')

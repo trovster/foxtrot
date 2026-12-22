@@ -1,6 +1,6 @@
 """Pack the sprite art into WebP atlases + Pixi spritesheet JSON in src/art/sprites/.
 
-    python3 scripts/sprites.py            # every sheet whose raw art exists
+    python3 scripts/sprites.py [sheet…]   # the named sheets, or every sheet whose raw art exists
 
 Generated sheets are only roughly gridded, so items are found as blobs in the alpha channel (on a coarse grid,
 joined across small gaps), then read in rows, left to right, and named from SHEETS. Animation frames are padded to
@@ -8,6 +8,7 @@ one size with the feet on the bottom edge, so they play without jitter. A stream
 banks' grass or snow, so it sits in the ground's own soil.
 """
 import json
+import sys
 from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
@@ -18,12 +19,15 @@ CELL = 6  # px per cell of the coarse blob grid
 # sheet: (rows, names, anchor, animation or None, max width px of each frame after scaling)
 SHEETS = {
     'dash-extra': (2, ['dive', 'dive-deep', 'emerge', 'stumble', 'glance', 'sit', 'sit-flick', 'swept'], 'feet', None, 600),
+    'dash-duck': (2, [f'duck-{i}' for i in range(6)], 'feet', 'duck', 600),
     'dog-run': (4, [f'run-{i:02}' for i in range(12)], 'feet', 'run', 600),
     'dog-extra': (2, ['skid', 'bark', 'bark-2', 'sit'], 'feet', None, 600),
     'sheep': (2, [f'walk-{i}' for i in range(4)], 'feet', 'walk', 420),
     'props': (3, ['fence-a', 'fence-b', 'wall', 'hay', 'bramble', 'mud', 'puddle', 'tall-grass', 'mound', 'exit', 'gate', 'stream'],
               'feet', None, 640),
     'props-winter': (2, ['fence-a', 'fence-b', 'wall', 'hay', 'bramble', 'stream', 'tall-grass', 'mound'], 'feet', None, 640),
+    'tall-wall': (1, ['green', 'winter'], 'feet', None, 340),
+    'burrow-mouth': (1, ['green', 'winter'], 'feet', None, 760),
     'pickups': (2, ['apple', 'berries', 'feather', 'dandelion', 'sparkle', 'dust', 'splash', 'paw'], 'centre', None, 200),
     'under-wide': (2, ['badgers', 'dinosaur', 'warren', 'roots'], 'centre', None, 760),
     'under-small': (2, ['mole', 'ammonite', 'chest', 'mushrooms', 'hedgehog', 'acorns', 'horseshoe', 'snail'], 'centre', None, 380),
@@ -193,13 +197,16 @@ def sheet(name):
     crops = [c.resize((max(1, round(c.width * scale)), max(1, round(c.height * scale))), Image.Resampling.LANCZOS) for c in crops]
     if anim or name.startswith(('dog', 'dash')):
         # One frame size, feet on the bottom edge, the body's centre of mass on one vertical line.
-        W, H = max(c.width for c in crops) + 8, max(c.height for c in crops) + 4
-        frames, anchors = [], {}
-        for n, c in zip(names, crops):
+        frames, anchors, centres = [], {}, []
+        for c in crops:
             a = c.getchannel('A')
             top = a.crop((0, 0, c.width, max(1, c.height * 6 // 10)))
             hist = [sum(top.crop((x, 0, x + 1, top.height)).tobytes()) for x in range(c.width)]
-            cx = sum(i * v for i, v in enumerate(hist)) / max(1, sum(hist))
+            centres.append(sum(i * v for i, v in enumerate(hist)) / max(1, sum(hist)))
+        # as wide as the longest reach either side of that line, so no nose or tail is cut off
+        W = 2 * round(max(max(cx, c.width - cx) for cx, c in zip(centres, crops))) + 8
+        H = max(c.height for c in crops) + 4
+        for n, c, cx in zip(names, crops, centres):
             f = Image.new('RGBA', (W, H))
             f.paste(c, (round(W / 2 - cx), H - c.height))
             frames.append((n, f))
@@ -213,8 +220,9 @@ def sheet(name):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    dash()
-    for name in SHEETS:
+    if not sys.argv[1:]:
+        dash()
+    for name in sys.argv[1:] or SHEETS:
         if (RAW / f'{name}.png').exists():
             sheet(name)
 

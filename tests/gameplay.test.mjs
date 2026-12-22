@@ -21,13 +21,14 @@ function clone(o) {
   return c
 }
 
-/** Bot choices at a moment on the ground: wait 50 ms, or jump holding for a while. */
-const CHOICES = [{ wait: 6 }, ...[0.08, 0.12, 0.16, 0.22, 0.3, 0.5].map((hold) => ({ hold }))]
+/** Bot choices at a moment on the ground: wait 50 ms, jump holding for a while, or duck. */
+const CHOICES = [{ wait: 6 }, ...[0.08, 0.12, 0.16, 0.22, 0.3, 0.5].map((hold) => ({ hold })), { duck: 0.3 }]
 
 /** Play one choice: step until Dash is on the ground again (or the run ends). */
 function play(r, c) {
   const steps = c.wait ?? 0
   if (c.wait) for (let i = 0; i < steps && !r.over; i++) r.step(NO_INPUT)
+  else if (c.duck) for (let i = 0; i < c.duck / STEP && !r.over; i++) r.step({ press: false, held: false, duck: true })
   else {
     const hold = Math.round((c.hold ?? 0.08) / STEP)
     for (let i = 0; !r.over && i < 600; i++) {
@@ -52,7 +53,7 @@ function solve(script, speed, setup) {
     const { r, plan } = queue.shift()
     if (r.dash.x > goal) return plan
     const d = r.dash
-    const key = `${Math.round(d.x * 20)}|${d.lane}|${d.y.toFixed(1)}|${d.slip > 0}|${d.feather}|${d.invincible > 0}`
+    const key = `${Math.round(d.x * 20)}|${d.lane}|${d.y.toFixed(1)}|${d.slip > 0}|${d.feather}|${d.invincible > 0}|${d.ducking}`
     if (seen.has(key)) continue
     seen.add(key)
     for (const c of CHOICES) {
@@ -125,7 +126,7 @@ test('a full jump covers about 6 m at the start and about 12 m at top speed', ()
 
 test('every pattern uses only its legend, with the rows no longer than the ground', () => {
   for (const p of PATTERNS) {
-    assert.match(p.ground, /^[.FW~MBHSPOoG]+$/, p.name)
+    assert.match(p.ground, /^[.FW~MBHSPTOoG]+$/, p.name)
     assert.match(p.air, /^[ .aAbfdt]*$/, p.name)
     assert(p.air.length <= p.ground.length, `${p.name} air row`)
     assert(!p.tunnel || (p.tunnel.length <= p.ground.length && /^[ =]*a[ =]*$/.test(p.tunnel)), `${p.name} tunnel row: one apple`)
@@ -222,6 +223,36 @@ test('five knocks eat all the apples and end the run; an apple eaten gives one b
   assert.equal(full.lives, LIVES, 'never more than five')
 })
 
+test('a tall wall must be ducked under: running or jumping into it is a knock, and he cannot stand up beneath it', () => {
+  const script = [{ name: 'tall', biomes: ['meadow'], from: 0, weight: 0, air: '', ground: '......T.........' }]
+  /** Run past the wall, with `input(metres to the wall)` each step. */
+  const past = (input) => {
+    const r = new Run({ seed: 1, script, speed: 9 })
+    const wall = r.course.hazards.find((h) => h.kind === 'tallwall')
+    while (r.dash.x < wall.x + wall.w + 2) r.step(input(wall.x - r.dash.x, r))
+    return { r, hit: wall.hit }
+  }
+  assert(past(() => NO_INPUT).hit, 'running')
+  for (const at of [3, 2, 1]) assert(past((m) => ({ press: m < at && m > at - 0.1, held: true })).hit, `jumping ${at} m before it`)
+  const ducked = past((m) => ({ press: false, held: false, duck: m < 1.5 && m > 0 }))
+  assert(!ducked.hit, 'ducking')
+  assert.equal(ducked.r.streak, 1)
+  // let go, and pressing jump, right under the stones: he stays down until he is out
+  const pinned = past((m, r) => ({ press: m < 0 && r.dash.low, held: true, duck: m < 0.6 && m > 0.5 }))
+  assert(!pinned.hit, 'pinned')
+})
+
+test('ducking in mid-air drops Dash straight down', () => {
+  const time = (duck) => {
+    const d = new Dash()
+    let i = 0
+    do d.move(STEP, { press: i === 0, held: true, duck: duck && i > 10 }, () => 0)
+    while (++i < 400 && !d.grounded)
+    return i * STEP
+  }
+  assert(time(true) < 0.2 && time(false) > 0.6, `${time(true)} s against ${time(false)} s`)
+})
+
 test('distance gives the biome, season and time of day', () => {
   const w = new World(1)
   assert.equal(w.biome(10), 'meadow')
@@ -248,11 +279,13 @@ test('the same seed lays out the same course', () => {
   assert.notEqual(lay(7), lay(8))
 })
 
-test('small finds may lie in a scatter, and nothing underground sits in a tunnel', () => {
+test('small finds may lie in a scatter, all different, and nothing underground sits in a tunnel', () => {
   const c = new Course(new World(3), 0)
   c.ensure(5000)
   const v = c.vignettes
-  assert(v.some((a, i) => i > 0 && a.kind === v[i - 1].kind && a.x - v[i - 1].x < 7 && ['acorns', 'mushrooms', 'ammonite', 'horseshoe'].includes(a.kind)), 'no scatter of finds in 5 km')
+  const near = v.slice(1).map((a, i) => [v[i], a]).filter(([a, b]) => b.x - a.x < 7)
+  assert(near.length > 0, 'no scatter of finds in 5 km')
+  for (const [a, b] of near) assert.notEqual(a.kind, b.kind, `two ${a.kind} side by side at ${a.x}`)
   for (const a of v) assert(!c.tunnels.some((t) => a.x > t.x0 - 4 && a.x < t.x1 + 4), `${a.kind} at ${a.x} in a tunnel`)
 })
 

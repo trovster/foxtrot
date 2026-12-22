@@ -3,7 +3,7 @@ import { MIN_SPEED, baseSpeed, rand, type World } from './World'
 
 export type Lane = 'surface' | 'tunnel'
 export type HazardKind =
-  | 'fence' | 'wall' | 'stream' | 'ice' | 'mud' | 'bramble' | 'hay' | 'sheep' | 'puddle' | 'burrow' | 'exit' | 'gate'
+  | 'fence' | 'wall' | 'stream' | 'ice' | 'mud' | 'bramble' | 'hay' | 'sheep' | 'puddle' | 'tallwall' | 'burrow' | 'exit' | 'gate'
 export type ItemKind = 'apple' | 'berries' | 'feather' | 'dandelion'
 
 export interface Hazard {
@@ -55,13 +55,14 @@ const FARM = PATTERNS.find((p) => p.ground.includes('G'))!
 export const VIGNETTES = [
   'badgers', 'dinosaur', 'warren', 'roots', 'mole', 'ammonite', 'chest', 'mushrooms', 'hedgehog', 'acorns', 'horseshoe', 'snail',
 ]
-/** Small finds, which may lie in a scatter of up to three a few metres apart. */
+/** Small finds, which may lie in a scatter of up to three different ones a few metres apart. */
 const FINDS = ['acorns', 'mushrooms', 'ammonite', 'horseshoe']
 
 const SOLID: Record<string, [HazardKind, number, number]> = {
   F: ['fence', 0.3, 0.7],
   W: ['wall', 0.7, 1.2],
   S: ['sheep', 0.9, 0.7],
+  T: ['tallwall', 0.9, 2.6], // too tall for any jump but a feather leap; open at the bottom for a ducking Dash
 }
 const RUNS: Record<string, [HazardKind, number]> = {
   '~': ['stream', 0],
@@ -218,9 +219,16 @@ export class Course {
     while (this.nextVignette < this.end) {
       let v = this.nextVignette
       const kind = VIGNETTES[Math.floor(rand(this.rng) * VIGNETTES.length)]
-      const n = FINDS.includes(kind) ? 1 + Math.floor(rand(this.rng) * 3) : 1
-      for (let j = 0; j < n && v < this.end; j++, v += 3 + rand(this.rng) * 3)
+      const finds = [kind]
+      if (FINDS.includes(kind)) {
+        const rest = FINDS.filter((f) => f !== kind)
+        for (let n = Math.floor(rand(this.rng) * 3); n > 0; n--) finds.push(...rest.splice(Math.floor(rand(this.rng) * rest.length), 1))
+      }
+      for (const kind of finds) {
+        if (v >= this.end) break
         if (!this.tunnels.some((t) => v > t.x0 - 4 && v < t.x1 + 4)) this.vignettes.push({ id: id(), kind, x: v })
+        v += 3 + rand(this.rng) * 3
+      }
       this.nextVignette = v + 15 + rand(this.rng) * 26
     }
   }

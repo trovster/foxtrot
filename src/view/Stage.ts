@@ -6,7 +6,7 @@ import { baseSpeed, World } from '../game/World'
 import { Actors } from './Actors'
 import { load } from './Art'
 import { Atmosphere } from './Atmosphere'
-import { H, PX, SURFACE, resize, view } from './Layout'
+import { H, SURFACE, TUNNEL_FLOOR, feetY, resize, view } from './Layout'
 import { DEPTHS, names, Parallax } from './Parallax'
 import { Roots } from './Roots'
 
@@ -39,7 +39,7 @@ export class Stage {
   private logo = new Sprite()
   private hasLogo = false
   private acc = 0
-  /** The top of the view (design units): a short screen's crop, lifted to keep a high-flying Dash in sight. */
+  /** The top of the view (design units): a short screen's crop, lifted to keep a high-flying Dash in sight, sunk underground. */
   private camY = 0
   private still = matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -159,10 +159,12 @@ export class Stage {
     r.events.length = 0
 
     const cam = r.dash.x
-    // a cropped (phone) view rises with any big jump, more than enough to keep his head in, then settles back
-    const up = r.dash.lane === 'surface' ? Math.max(0, r.dash.y * PX) : 0
-    const target = Math.min(view.top - Math.max(0, up - LIFT_FROM), SURFACE - up - 200)
-    this.camY += (Math.max(0, Math.min(view.top, target)) - this.camY) * Math.min(1, dt * 8)
+    // a cropped (phone) view rises with any big jump, more than enough to keep his head in, then settles back; it
+    // sinks with him into a tunnel
+    const up = SURFACE - feetY(r)
+    const down = Math.min(1, Math.max(0, -up) / (TUNNEL_FLOOR - SURFACE))
+    const target = up < 0 ? view.top + (view.low - view.top) * down : Math.min(view.top, view.top - (up - LIFT_FROM), SURFACE - up - 200)
+    this.camY += (Math.max(0, target) - this.camY) * Math.min(1, dt * 8)
     this.app.stage.y = -this.camY * view.scale
     this.parallax.update(cam, r.world, scaled)
     this.roots.update(cam, r.course.hazards)

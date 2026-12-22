@@ -1,14 +1,15 @@
-import { Container, Graphics, Sprite, Text, TilingSprite, type Texture } from 'pixi.js'
+import { Container, FillGradient, Graphics, Mesh, MeshGeometry, Sprite, Text, type Texture } from 'pixi.js'
 import type { Hazard, Item, Span } from '../game/Course'
 import { JUMP_V } from '../game/Dash'
 import type { Run, RunEvent } from '../game/Run'
 import { anims, frames, layer } from './Art'
 import { canvas } from './Atmosphere'
-import { H, PX, SURFACE, TUNNEL_FLOOR, sx, view } from './Layout'
+import { H, PX, RAMP, SURFACE, TUNNEL_FLOOR, feetY, sx, tunnelFloor, view } from './Layout'
 
 /** Sprite scales: the fox reads a little larger than his hitbox, which feels fair. */
 const DASH_SCALE = 0.48
 const EXTRA_SCALE = 0.56
+const DUCK_SCALE = 0.46
 const DOG_SCALE = 0.5
 const DOG_EXTRA_SCALE = 0.42
 const SHEEP_SCALE = 0.4
@@ -20,13 +21,15 @@ const FALL = [0, 1, 2]
 const LAND = 3
 const TILT = 0.26
 /** Extra poses, nudged (display px at the feet) so the head stays where the running fox's head was. */
-const REG: Record<string, number> = { stumble: -52, glance: -37, sit: 0, emerge: 11, dive: -31, 'dive-deep': -8 }
-/** Seconds: knocked into a stumble, pouncing into a burrow then dropping into its tunnel, leaping up the exit shaft, the hop out. */
+const REG: Record<string, number> = { stumble: -52, glance: -37, sit: 0, dive: -31 }
+/** Seconds: knocked into a stumble, pouncing down into a burrow's mouth, the leap out of its exit. */
 const STUMBLE = 0.38
-const DIVE_SINK = 0.2
-const DIVE_END = 0.42
-const EXIT_LEAP = 0.18
-const HOP = 0.24
+/** A bump into a tall wall is shorter: then he is down and through the gap. */
+const BUMP = 0.2
+const POUNCE = 0.16
+const HOP = 0.34
+/** The dive is painted pointing down this steeply (radians): turned level, so it leans with the slope like the rest. */
+const DIVE_POSE = 0.75
 /** How far a knock sends Dash back (px). */
 const KNOCK = 36
 
@@ -39,12 +42,58 @@ const SIZE: Record<string, number> = {
   acorns: 0.36 * 0.95, mushrooms: 0.36 * 0.95, ammonite: 0.36 * 0.95, horseshoe: 0.36 * 0.95, snail: 0.36,
 }
 
+/** Lettering drawn in the scene. */
+const LABEL = { fontFamily: 'ui-rounded, system-ui, sans-serif', fontWeight: '900', stroke: { color: 0x3b1d0e, width: 7 } } as const
+/** The burrow mouth's size, and how far along its picture (0–1) the dark opening starts: that edge sits at the tunnel's end. */
+const MOUTH_SCALE = 0.47
+const MOUTH_LEFT = 0.07
+
 const clamp = (v: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v))
 const ease = (k: number) => k * k * (3 - 2 * k)
-type Clip = '' | 'above' | 'tunnel'
 
-/** A tunnel's outline, from its mouth at x = 0. */
-const burrowShape = (t: Span) => new Graphics().roundRect(-30, TUNNEL_FLOOR - 160, (t.x1 - t.x0) * PX + 60, 190, 90)
+/** A tunnel's passage, cut from the soil: its roof and sole every few px along from its mouth at x = 0, and how far down the
+ *  painted interior (0–1) they are. It opens at the surface at both ends, its roof below ground from OPEN on. */
+function passage(t: Span) {
+  const w = (t.x1 - t.x0) * PX
+  const n = Math.ceil(w / 20)
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const x = (w * i) / n
+    const floor = tunnelFloor(t, t.x0 + x / PX)
+    const s = (floor - SURFACE) / (TUNNEL_FLOOR - SURFACE)
+    const roof = floor - 130 - 30 * s, h = floor + 30 - roof
+    const top = Math.max(SURFACE, roof), bottom = floor + 30 * Math.min(1, s * 5)
+    return { x, top, bottom, v0: (top - roof) / h, v1: (bottom - roof) / h }
+  })
+}
+const OPEN = 126
+const burrowShape = (t: Span) => {
+  const p = passage(t)
+  return new Graphics().poly([...p.map(({ x, top }) => ({ x, y: top })), ...p.reverse().map(({ x, bottom }) => ({ x, y: bottom }))])
+}
+/** The painted interior bent along the passage. */
+function interior(t: Span, texture: Texture) {
+  texture.source.addressMode = 'repeat'
+  const tile = (190 / texture.height) * texture.width
+  const p = passage(t)
+  let along = 0
+  const uvs = p.flatMap(({ x, bottom, v0, v1 }, i) => {
+    if (i) along += Math.hypot(x - p[i - 1].x, bottom - p[i - 1].bottom)
+    return [along / tile, v0, along / tile, v1]
+  })
+  return new Mesh({
+    texture,
+    geometry: new MeshGeometry({
+      positions: new Float32Array(p.flatMap(({ x, top, bottom }) => [x, top, x, bottom])),
+      uvs: new Float32Array(uvs),
+      indices: new Uint32Array(p.slice(1).flatMap((_, i) => [0, 1, 2, 1, 3, 2].map((k) => i * 2 + k))),
+    }),
+  })
+}
+/** The dark of the burrow's mouth, thinning out down the shaft. */
+const SHAFT = new FillGradient({
+  type: 'linear', textureSpace: 'global', start: { x: 0, y: SURFACE }, end: { x: 0, y: SURFACE + 150 },
+  colorStops: [{ offset: 0, color: 'rgba(44,26,16,1)' }, { offset: 1, color: 'rgba(44,26,16,0)' }],
+})
 /** Px between a tunnel's fireflies: close enough for their glows to meet. */
 const FLY_GAP = 170
 
@@ -103,12 +152,19 @@ function hazard(h: Hazard, winter: boolean): Container {
     case 'puddle':
       flat('puddle', 0.4, 36, 14)
       break
+    case 'tallwall': {
+      const t = frames[`tall-wall/${winter ? 'winter' : 'green'}`]
+      c.addChild(sprite(t, w / 2, 6, (h.h * PX) / t.height))
+      break
+    }
+    // a mound with its dark mouth over the open end of the tunnel, facing Dash as he comes and the other way as he goes
     case 'burrow':
-      c.addChild(sprite(prop('mound', winter), w / 2, 10, 0.42))
+    case 'exit': {
+      const s = sprite(frames[`burrow-mouth/${winter ? 'winter' : 'green'}`], w / 2, 4, MOUTH_SCALE * (h.kind === 'exit' ? -1 : 1), MOUTH_SCALE)
+      s.anchor.x = MOUTH_LEFT
+      c.addChild(s)
       break
-    case 'exit':
-      c.addChild(sprite(frames['props/exit'], w / 2, 8, 0.45))
-      break
+    }
     case 'gate':
       c.addChild(sprite(frames['props/gate'], w / 2, 8, 0.62))
       break
@@ -120,6 +176,15 @@ function hazard(h: Hazard, winter: boolean): Container {
     }
   }
   return c
+}
+
+/** How to duck, on a tall wall until Dash has done it once. */
+function hint() {
+  const touch = matchMedia('(pointer: coarse)').matches
+  const s = new Text({ text: touch ? 'Swipe down\nto duck' : 'Press ↓\nto duck', style: { ...LABEL, align: 'center', fontSize: 34, fill: 0xffe9a8 } })
+  s.anchor.set(1, 0.5)
+  s.position.set(-50, -250)
+  return s
 }
 
 interface Fx {
@@ -147,8 +212,8 @@ class Puppet extends Container {
     this.addChild(this.body, this.ghost)
   }
 
-  /** Show a frame anchored at the feet, `dx` px along; a new pose key cross-fades over `blend` s. */
-  pose(key: string, tex: Texture, scale: number, dx: number, blend: number) {
+  /** Show a frame anchored at the feet, `dx` px along and turned by `turn`; a new pose key cross-fades over `blend` s. */
+  pose(key: string, tex: Texture, scale: number, dx: number, blend: number, turn = 0) {
     const b = this.body
     if (key !== this.key) {
       if (this.key && blend > 0) {
@@ -157,6 +222,7 @@ class Puppet extends Container {
         g.anchor.copyFrom(b.anchor)
         g.scale.copyFrom(b.scale)
         g.position.copyFrom(b.position)
+        g.rotation = b.rotation
         this.fade = this.fadeMax = blend
       }
       this.key = key
@@ -165,6 +231,7 @@ class Puppet extends Container {
     b.anchor.copyFrom(tex.defaultAnchor ?? { x: 0.5, y: 1 })
     b.scale.set(scale)
     b.x = dx
+    b.rotation = turn
   }
 
   tick(dt: number) {
@@ -191,7 +258,7 @@ export class Actors {
 
   private dash = new Puppet()
   private dog = new Puppet()
-  /** Clips Dash as he sinks into a burrow or climbs out of one. */
+  /** Hides Dash behind the soil as he runs down into a burrow or climbs out of one. */
   private clip = new Graphics()
   private clipKey = ''
   private hazards = new Map<number, Container>()
@@ -223,12 +290,16 @@ export class Actors {
   private fall = 0
   /** Seconds since a knock, a dive and an exit. */
   private hitT = 9
+  private daze = STUMBLE
   private diveT = 9
   private exitT = 9
-  private holeX = 0
-  /** How high (m) Dash was when he pounced. */
-  private diveFrom = 0
+  /** The tunnel Dash is in, or has just left. */
+  private hole: Span | null = null
+  /** Where he was (y) as he went into or came out of it: he eases from there onto its slope, or off it. */
+  private from = 0
   private trail = 0
+  /** He has ducked at least once: no more hints on the tall walls. */
+  private ducked = false
   /** Hazards shaken by a knock: id -> seconds since. */
   private wobble = new Map<number, number>()
   private dogX = 0
@@ -267,66 +338,73 @@ export class Actors {
     this.gateX = -Infinity
     this.glance = this.squash = this.tilt = this.phase = this.apex = this.fall = 0
     this.hitT = this.diveT = this.exitT = 9
+    this.hole = null
     this.wobble.clear()
   }
 
   /** Visual reactions to what the run reported this frame. */
   event(e: RunEvent, run: Run) {
     const d = run.dash
-    const feetY = floorY(d.lane) - d.y * PX
+    const y = feetY(run)
     switch (e.type) {
       case 'jump':
         this.squash = 1
-        this.puff('pickups/dust', view.dashX - 20, feetY, 0.3)
+        this.puff('pickups/dust', view.dashX - 20, y, 0.3)
         break
       case 'land':
         // the harder the fall, the deeper the squash
         this.squash = -clamp(-this.fall / 9, 0.6, 1.4)
         this.fall = 0
         this.phase = LAND
-        this.puff('pickups/dust', view.dashX, feetY, 0.35)
+        this.puff('pickups/dust', view.dashX, y, 0.35)
         break
       case 'clear':
-        this.pop(`+${e.value}`, view.dashX, feetY - 120, 0xffe9a8)
+        this.pop(`+${e.value}`, view.dashX, y - 120, 0xffe9a8)
         break
       case 'near':
-        this.pop('Close one! +10', view.dashX, feetY - 170, 0xffb15c)
+        this.pop('Close one! +10', view.dashX, y - 170, 0xffb15c)
         break
       case 'pickup': {
         const item = run.course.items.find((i) => i.id === e.id)
-        const y = item ? floorY(item.lane) - item.y * PX - 20 : feetY - 60
-        this.puff('pickups/sparkle', view.dashX + 30, y, 0.5)
-        if (e.kind === 'apple') this.pop('+10', view.dashX + 30, y - 60, 0xff8a65)
+        const at = item ? floorY(item.lane) - item.y * PX - 20 : y - 60
+        this.puff('pickups/sparkle', view.dashX + 30, at, 0.5)
+        if (e.kind === 'apple') this.pop('+10', view.dashX + 30, at - 60, 0xff8a65)
         break
       }
       case 'mud':
-        this.puff('pickups/dust', view.dashX, feetY, 0.4, 0x7a4a26)
+        this.puff('pickups/dust', view.dashX, y, 0.4, 0x7a4a26)
         break
       case 'splash':
       case 'swept':
         this.puff('pickups/splash', view.dashX + 10, SURFACE + 10, 0.55)
         break
       case 'hit':
-        this.puff('pickups/dust', view.dashX + 50, feetY - 30, 0.4)
+        this.puff('pickups/dust', view.dashX + 50, y - 30, 0.4)
         this.hitT = 0
+        this.daze = e.kind === 'tallwall' ? BUMP : STUMBLE
         if (e.id !== undefined) this.wobble.set(e.id, 0)
         break
-      case 'dive': {
-        const b = run.course.hazards.find((h) => h.id === e.id)
-        this.holeX = b ? b.x + b.w / 2 : d.x
-        this.diveFrom = e.value ?? 0
+      case 'duck':
+        this.squash = -0.6
+        this.puff('pickups/dust', view.dashX + 30, y, 0.35)
+        this.ducked = true
+        break
+      case 'dive':
+        this.hole = run.tunnel
+        this.from = this.dash.y
         this.diveT = 0
         this.puff('pickups/dust', view.dashX, SURFACE, 0.45, 0x8a5a36)
         break
-      }
       case 'emerge':
+        this.from = this.dash.y
         this.exitT = 0
-        this.puff('pickups/dust', view.dashX, SURFACE, 0.45, 0x8a5a36)
+        this.squash = 1
+        for (const vx of [-160, 0, 160]) this.puff('pickups/dust', view.dashX, SURFACE, 0.4, 0x8a5a36, { vx: vx - run.speed * PX, vy: -110 })
         break
       case 'escape':
         this.glance = 1.1
         this.dogStop = 0
-        this.pop(e.kind === 'burrow' ? 'Gone to ground!' : 'Escaped!', view.dashX, feetY - 150, 0xbff0a0)
+        this.pop(e.kind === 'burrow' ? 'Gone to ground!' : 'Escaped!', view.dashX, y - 150, 0xbff0a0)
         break
       case 'chase':
         this.gateX = e.x ?? d.x
@@ -353,6 +431,7 @@ export class Actors {
 
     sync(this.hazards, c.hazards.filter((h) => visible(h.x, h.x + h.w)), (h) => h.id, (h) => {
       const g = hazard(h, winter(h.x))
+      if (h.kind === 'tallwall' && !this.ducked) g.addChild(hint())
       this.lane.addChildAt(g, 0)
       return g
     }, (g, h) => {
@@ -382,18 +461,10 @@ export class Actors {
 
     const tunnels = c.tunnels.filter((t) => visible(t.x0, t.x1))
     sync(this.tunnels, tunnels, (t) => t.x0, (t: Span) => {
-      const w = (t.x1 - t.x0) * PX
       const g = new Container()
-      g.addChild(burrowShape(t).fill({ color: 0x2c1a10, alpha: 0.92 }))
-      // the painted tunnel interior, when there is one (docs/artwork.md), clipped to the burrow's shape
+      // the painted interior, when there is one (docs/artwork.md)
       const tex = layer('tunnel')
-      if (tex) {
-        const inside = new TilingSprite({ texture: tex, x: -30, y: TUNNEL_FLOOR - 160, width: w + 60, height: 190 })
-        inside.tileScale.set(190 / tex.height)
-        const mask = burrowShape(t).fill(0xffffff)
-        g.addChild(inside, mask)
-        inside.mask = mask
-      } else g.addChild(new Graphics().roundRect(-10, TUNNEL_FLOOR - 4, w + 20, 16, 8).fill(0x4a2e1a))
+      g.addChild(tex ? interior(t, tex) : burrowShape(t).fill(0x3a2416), burrowShape(t).fill(SHAFT))
       this.under.addChild(g)
       return g
     }, (g, t) => (g.x = sx(t.x0, cam)))
@@ -402,7 +473,8 @@ export class Actors {
     this.glow.visible = this.glow.alpha > 0
     sync(this.glows, tunnels, (t) => t.x0, (t) => {
       const g = new Container()
-      for (let x = FLY_GAP / 2; x < (t.x1 - t.x0) * PX; x += FLY_GAP) {
+      // from a little way in, so the burrow's mouth and its exit stay dark
+      for (let x = FLY_GAP * 2; x < (t.x1 - t.x0) * PX - FLY_GAP; x += FLY_GAP) {
         const s = new Sprite(this.fly)
         s.anchor.set(0.5)
         s.blendMode = 'add'
@@ -417,8 +489,8 @@ export class Actors {
       g.children.forEach((s, i) => {
         if (s === g.mask) return
         // each wanders about its own spot, brightening and dimming in its own time
-        s.x = FLY_GAP * (i + 0.5) + Math.sin(this.t * 0.7 + i * 2.4) * 60
-        s.y = TUNNEL_FLOOR - 78 + Math.sin(this.t * 0.9 + i * 4.1) * 48
+        s.x = FLY_GAP * (i + 2) + Math.sin(this.t * 0.7 + i * 2.4) * 60
+        s.y = tunnelFloor(t, t.x0 + s.x / PX) - 78 + Math.sin(this.t * 0.9 + i * 4.1) * 48
         s.scale.set(1.8 + Math.sin(i * 7.3) * 0.3)
         s.alpha = 0.75 + Math.sin(this.t * 2.2 + i * 5.7) * 0.25
       })
@@ -465,14 +537,7 @@ export class Actors {
     this.glance = Math.max(0, this.glance - dt)
     this.hitT += dt
     this.exitT += dt
-    const diving = this.diveT < DIVE_END
     this.diveT += dt
-    if (diving && this.diveT >= DIVE_END && d.grounded) {
-      // touched down in the tunnel
-      this.squash = -1
-      this.phase = LAND
-      this.puff('pickups/dust', view.dashX, TUNNEL_FLOOR, 0.35, 0x8a5a36)
-    }
     if (d.grounded) this.apex = 0
     else {
       this.fall = Math.min(this.fall, d.vy)
@@ -484,10 +549,13 @@ export class Actors {
     let scale = DASH_SCALE
     let blend = 0.08
     let x = view.dashX
-    let y = floorY(d.lane) - d.y * PX
+    let y = feetY(run)
+    // down in a tunnel the ground slopes at either end, and he leans with it
+    const under = d.lane === 'tunnel' && run.tunnel
+    const slope = under ? Math.atan2(tunnelFloor(under, d.x + 0.05) - tunnelFloor(under, d.x - 0.05), 0.1 * PX) : 0
     let tilt = 0
     let crouch = 1
-    let clip: Clip = ''
+    let turn = 0
     const extra = (name: string, b: number) => {
       key = name
       tex = frames[`dash-extra/${name}`]
@@ -499,53 +567,40 @@ export class Actors {
       tex = run24[i]
       blend = 0.05
     }
-    const toExit = d.lane === 'tunnel' && run.tunnel ? (run.tunnel.x1 - d.x) / Math.max(1, run.speed) : 9
+
+    // pouncing into a burrow from wherever he was, and leaping out of its exit in an arc
+    const since = Math.min(this.diveT, this.exitT)
+    if (since < POUNCE) y += (this.from - y) * (1 - ease(since / POUNCE))
+    const hop = this.exitT / HOP
+    if (hop < 1) y -= Math.sin(hop * Math.PI) * 64
 
     if (run.over) extra('sit', 0.2) // caught, or out of apples
-    else if (this.diveT < DIVE_END && (this.diveT < DIVE_SINK || d.grounded)) {
-      // pounce onto the hole and sink into it, then drop from the tunnel roof
-      const hole = sx(this.holeX, cam) - view.dashX
-      if (this.diveT < DIVE_SINK) {
-        const k = this.diveT / DIVE_SINK
-        extra(k < 0.5 ? 'dive' : 'dive-deep', 0.06)
-        x += hole * ease(Math.min(1, k * 1.5))
-        // from the height he was at, down onto the hole
-        y = SURFACE - this.diveFrom * PX * (1 - ease(Math.min(1, k * 2))) - Math.sin(Math.min(1, k * 1.5) * Math.PI) * 34 + clamp((k - 0.45) / 0.55) * 170
-        clip = 'above'
-      } else {
-        const k = (this.diveT - DIVE_SINK) / (DIVE_END - DIVE_SINK)
-        extra('dive-deep', 0)
-        x += hole * (1 - ease(k))
-        y = TUNNEL_FLOOR - 140 + k * k * 140
-        clip = 'tunnel'
-      }
-    } else if (d.emerge > 0) {
-      // out of the exit hole
-      const k = 1 - d.emerge / 0.3
-      extra('emerge', 0.05)
-      y = SURFACE + (1 - k) * (1 - k) * 110
-      clip = 'above'
-    } else if (toExit < EXIT_LEAP && d.grounded) {
-      // up the exit shaft, nose first
-      const k = 1 - toExit / EXIT_LEAP
-      leap(k < 0.5 ? 22 : 23)
-      y -= k * k * 220
-      tilt = -0.45 * k
-      clip = 'tunnel'
-    } else if (this.exitT > 0.3 && this.exitT < 0.3 + HOP && d.grounded) {
-      // a little hop clear of the hole
-      const k = (this.exitT - 0.3) / HOP
-      leap(k < 0.5 ? 23 : 1)
-      y -= Math.sin(k * Math.PI) * 26
+    else if (under && slope > 0.55) {
+      // nose first down the shaft, stretched out close to its floor
+      extra('dive', 0.06)
+      tilt = slope
+      turn = -DIVE_POSE
+      y += 30 * ease(clamp(since / POUNCE))
+    } else if (hop < 1 && d.grounded) {
+      leap(hop < 0.3 ? 23 : hop < 0.6 ? 0 : hop < 0.85 ? 1 : 2)
+      tilt = -0.6 + hop * 0.85
       this.phase = LAND
     } else if (!d.grounded) {
       if (d.vy > 0) leap(RISE[Math.min(RISE.length - 1, Math.floor(clamp(1 - d.vy / JUMP_V) * RISE.length))])
       else leap(FALL[Math.min(FALL.length - 1, Math.floor(clamp(1 - d.y / Math.max(0.3, this.apex)) * FALL.length))])
       tilt = clamp((-d.vy / Math.max(8, run.speed)) * 0.6, -TILT, TILT)
       if (d.featherJump) tilt += Math.sin(t * 5) * 0.05
-    } else if (d.stagger > 0 && this.hitT < STUMBLE) {
+      if (d.duck > 0) tilt = TILT // dropping out of a jump
+    } else if (d.ducking && this.hitT >= BUMP) {
+      // flat to the ground, paws paddling
+      const low = anims['dash-duck/duck']
+      this.phase += dt * Math.min(52, Math.max(14, run.speed * 3.2))
+      key = 'duck'
+      tex = low[Math.floor((this.phase / 24) * low.length) % low.length]
+      scale = DUCK_SCALE
+    } else if (d.stagger > 0 && this.hitT < this.daze) {
       // knocked: pitch forward, a jolt up, paws scrabbling, then back into the stride
-      const k = this.hitT / STUMBLE
+      const k = this.hitT / this.daze
       extra('stumble', 0.05)
       tilt = 0.14 * (1 - k)
       y -= Math.sin(Math.min(1, k * 2.5) * Math.PI) * 16 + Math.abs(Math.sin(this.hitT * 36)) * 3 * (1 - k)
@@ -563,7 +618,11 @@ export class Actors {
         cadence *= 1.3 // scrabbling on the slick
         tilt -= 0.04 + Math.sin(t * 11) * 0.03
       }
-      if (d.lane === 'tunnel') crouch *= 0.92
+      if (under) {
+        crouch *= 0.92
+        tilt += slope
+        if (slope < -0.1) cadence = Math.max(cadence, 34) // scrambling up the shaft
+      }
       if (run.gust > 0) tilt += run.gustDir < 0 ? 0.07 : -0.03 // into a headwind
       const step = Math.floor(this.phase / 12)
       this.phase += dt * cadence
@@ -573,7 +632,7 @@ export class Actors {
     // knocked back, then easing up to his place
     if (this.hitT < 3) x -= KNOCK * (this.hitT < 0.06 ? this.hitT / 0.06 : Math.exp(-(this.hitT - 0.06) / 0.3))
 
-    p.pose(key, tex, scale, scale === EXTRA_SCALE ? (REG[key] ?? 0) : 0, blend)
+    p.pose(key, tex, scale, scale === EXTRA_SCALE ? (REG[key] ?? 0) : 0, blend, turn)
     p.tick(dt)
     // squash and stretch on take-off (+) and landing (-)
     const q = this.squash
@@ -583,7 +642,13 @@ export class Actors {
     p.rotation = this.tilt
     p.position.set(x, y)
     p.tint = d.invincible > 0 ? (Math.sin(t * 18) > 0 ? 0xffd2f4 : 0xffffff) : 0xffffff
+
+    // behind the soil on the way down and up, until his tail is out too; in the open otherwise
+    if (this.hole && d.lane === 'surface' && d.x > this.hole.x1 + 2.5) this.hole = null
+    const h = this.hole
+    const clip = h && y > SURFACE - 90 && (d.x < h.x0 + RAMP + 1 || d.x > h.x1 - RAMP) ? h : null
     this.clipTo(clip)
+    if (clip) this.clip.x = sx(clip.x0, cam)
 
     // trails: afterimages under an apple's boost, sparkles off a feather, dandelion seeds in the slow time
     this.trail -= dt
@@ -591,6 +656,10 @@ export class Actors {
       if (d.boost > 0 && d.stagger <= 0 && !clip) {
         this.afterimage(run)
         this.trail = 0.035
+      } else if (under && Math.abs(slope) > 0.1) {
+        // earth kicked loose on the slopes
+        this.puff('pickups/dust', x - 40, y, 0.24, 0x8a5a36, { vx: -run.speed * PX * 0.6, vy: slope > 0 ? -120 : 60, life: 0.35 })
+        this.trail = 0.05
       } else if (d.featherJump && !d.grounded) {
         this.puff('pickups/sparkle', x - 70, y - 50, 0.16, 0xffffff, { vx: -90, vy: 20, life: 0.6 })
         this.trail = 0.07
@@ -601,13 +670,19 @@ export class Actors {
     }
   }
 
-  /** The mask's shape: everything, only above the ground (into or out of a hole), or only inside the tunnel. */
-  private clipTo(mode: Clip) {
-    const key = `${mode}:${view.W}`
+  /** The mask's shape: everything, or a tunnel's passage and the open air before its mouth and after its exit. */
+  private clipTo(t: Span | null) {
+    const key = `${t?.x0}:${view.W}`
     if (key === this.clipKey) return
     this.clipKey = key
-    const [top, bottom] = mode === 'above' ? [-H, SURFACE + 10] : mode === 'tunnel' ? [TUNNEL_FLOOR - 150, 2 * H] : [-H, 2 * H]
-    this.clip.clear().rect(-600, top, view.W + 1200, bottom - top).fill(0xffffff)
+    this.clip.destroy()
+    this.clip = t ? burrowShape(t).fill(0xffffff) : new Graphics().rect(-600, -H, view.W + 1200, 3 * H).fill(0xffffff)
+    if (t) {
+      const w = (t.x1 - t.x0) * PX
+      this.clip.rect(OPEN - 4000, -H, 4000, H + SURFACE).rect(w - OPEN, -H, 4000, H + SURFACE).fill(0xffffff)
+    }
+    this.lane.addChildAt(this.clip, 0)
+    this.dash.mask = this.clip
   }
 
   /** A fading copy of Dash left behind in the world. */
@@ -687,7 +762,7 @@ export class Actors {
   private pop(text: string, x: number, y: number, color: number) {
     const s = new Text({
       text,
-      style: { fontFamily: 'ui-rounded, system-ui, sans-serif', fontWeight: '900', fontSize: 38, fill: color, stroke: { color: 0x3b1d0e, width: 7 } },
+      style: { ...LABEL, fontSize: 38, fill: color },
     })
     s.anchor.set(0.5)
     s.position.set(x, y)

@@ -20,6 +20,10 @@ export const FEATHER = 0.45
 export const SLIP_BOOST = 1.15
 export const SLIP_TIME = 1.5
 
+/** Ducking: a swipe or a tap of the key keeps him down at least this long (s), and in the air it drops him at this speed (m/s). */
+export const DUCK_TIME = 0.45
+export const DUCK_FALL = 16
+
 /** Dash's body for collisions, in metres from his chest (x) and up from his feet (y). The tail doesn't count. */
 export const BACK = -0.5
 export const FRONT = 0.45
@@ -31,6 +35,8 @@ export interface Input {
   press: boolean
   /** Still holding. */
   held: boolean
+  /** Swiped down and still holding, or the duck key is down. */
+  duck?: boolean
 }
 
 export const NO_INPUT: Input = { press: false, held: false }
@@ -50,7 +56,10 @@ export class Dash {
   /** The next jump is a feather jump; this one is. */
   feather = false
   featherJump = false
+  /** Under a tall wall: no room to stand up or jump. */
+  low = false
   // Timers in seconds.
+  duck = 0
   slip = 0
   stagger = 0
   staggerMult = 1
@@ -61,6 +70,10 @@ export class Dash {
   /** The run's highest point this jump (for tests and the camera). */
   apex = 0
 
+  get ducking() {
+    return this.grounded && (this.duck > 0 || this.low)
+  }
+
   /** One step of vertical motion against `floor` (the ground height under x for a fox coming from height y, or null
    *  over water). */
   move(dt: number, input: Input, floor: (x: number, y: number) => number | null): 'jump' | 'land' | null {
@@ -68,8 +81,10 @@ export class Dash {
     if (input.press) this.buffer = BUFFER
     else this.buffer -= dt
     this.coyote = this.grounded ? COYOTE : this.coyote - dt
+    this.duck = input.duck ? DUCK_TIME : Math.max(0, this.duck - dt)
 
-    if (this.buffer > 0 && this.coyote > 0 && this.dive <= 0) {
+    if (this.buffer > 0 && this.coyote > 0 && this.dive <= 0 && !this.low) {
+      this.duck = 0
       this.vy = JUMP_V
       this.grounded = false
       this.coyote = this.buffer = this.airTime = 0
@@ -92,6 +107,7 @@ export class Dash {
       }
       const g = (rising && holding ? G_UP : G_DOWN) * (this.featherJump ? FEATHER : 1)
       this.vy -= g * dt
+      if (input.duck) this.vy = Math.min(this.vy, -DUCK_FALL)
       const from = this.y
       this.y += this.vy * dt
       if (this.lane === 'tunnel' && this.y > TUNNEL_CEIL) {
